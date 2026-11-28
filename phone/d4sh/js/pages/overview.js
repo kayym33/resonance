@@ -1,0 +1,137 @@
+// Page 1: everything at a glance. The time and weather, what's playing,
+// what's left today and the first to-dos.
+import { addDays, eventSpan, sortEvents } from "../../../js/events.js";
+import { esc, longDate, today } from "../../../js/ui.js";
+import { clockHtml, eventState, meterHtml, nowMinutes, openTasks, paintArt, taskRow } from "../common.js";
+import { cityForm } from "./weather.js";
+
+const ART_SIZE = 220;
+const METER_CELLS = 11;
+// Rows that fit in each bottom tile.
+const ROWS = 4;
+
+export const name = "home";
+export const watches = new Set(["task", "event", "setting", "music", "weather", "minute"]);
+
+function weatherHtml(ctx) {
+  const { data: weather, error, editing } = ctx.weather;
+  if (editing || !ctx.place()) return cityForm(ctx);
+  if (!weather) return `<p class="muted">${esc(error || "getting the weather...")}</p>`;
+  return `
+    <pre aria-hidden="true">${esc(weather.icon.join("\n"))}</pre>
+    <div>
+      <div class="temp">${esc(weather.temperature)}°</div>
+      <div class="what">${esc(weather.description)}</div>
+      <div class="more">feels ${esc(weather.feelsLike)}° · hi ${esc(weather.high)} · lo ${esc(weather.low)}</div>
+      <div class="more"><button type="button" class="link" data-action="city-edit">${esc(weather.location)}</button></div>
+    </div>`;
+}
+
+export function musicHtml(ctx, { cells, big = false } = {}) {
+  const { song, error } = ctx.music;
+  if (!ctx.spotify.connected) {
+    return `
+      <div class="empty">
+        <pre aria-hidden="true">   .-.\n  (   )\n   '-'~</pre>
+        <p>${esc(error || "spotify isn't connected")}</p>
+        <button type="button" data-action="spotify-connect">connect spotify</button>
+      </div>`;
+  }
+  if (!song) {
+    return `
+      <canvas class="art" aria-hidden="true"></canvas>
+      <div class="info">
+        <span class="label">now playing</span>
+        <div class="title muted">nothing playing</div>
+        <div class="device ${error ? "error" : ""}">${esc(error || "play something on spotify")}</div>
+      </div>`;
+  }
+  return `
+    <canvas class="art" aria-hidden="true"></canvas>
+    <div class="info">
+      <span class="label">${song.playing ? "now playing" : "paused"}</span>
+      <div class="title">${esc(song.title)}</div>
+      <div class="artist">${esc(song.artist)}</div>
+      <div class="device ${error ? "error" : ""}">${esc(error || (song.device ? `on ${song.device}` : ""))}</div>
+      <div class="meter" data-cells="${cells}">${meterHtml(ctx.music.progress(), song.durationMs, cells)}</div>
+      ${big ? volumeHtml(song) : ""}
+      <div class="controls">
+        <button type="button" data-action="spotify-previous" aria-label="previous">|&lt;&lt;</button>
+        <button type="button" data-action="spotify-toggle" aria-label="${song.playing ? "pause" : "play"}">${song.playing ? "||" : "&gt;"}</button>
+        <button type="button" data-action="spotify-next" aria-label="next">&gt;&gt;|</button>
+      </div>
+    </div>`;
+}
+
+// Ten cells; tapping one sets the volume to it.
+const VOLUME_CELLS = 10;
+function volumeHtml(song) {
+  if (song.volume === null || song.volume === undefined) return "";
+  const filled = Math.round((song.volume / 100) * VOLUME_CELLS);
+  const cells = Array.from({ length: VOLUME_CELLS }, (_, index) => {
+    const on = index < filled;
+    return `<button type="button" class="cell${on ? " on" : ""}" data-action="spotify-volume" data-value="${(index + 1) * 10}" aria-label="volume ${(index + 1) * 10}">${on ? "█" : "░"}</button>`;
+  }).join("");
+  return `<div class="volume" data-noswipe><span class="muted">vol</span><span class="cells">${cells}</span><span class="muted">${esc(song.volume)}</span></div>`;
+}
+
+function eventsHtml(ctx) {
+  const day = today();
+  const tomorrow = addDays(day, 1);
+  const minutes = nowMinutes();
+  const events = sortEvents(ctx.data.events().filter((event) => event.day === day || event.day === tomorrow));
+  const todays = events.filter((event) => event.day === day && eventState(event, day, minutes) !== "past");
+  const tomorrows = events.filter((event) => event.day === tomorrow);
+  const rows = [
+    ...todays.map((event) => ({ event, span: eventSpan(event), state: eventState(event, day, minutes) })),
+    ...tomorrows.map((event) => ({ event, span: `tmrw ${event.start ?? "all day"}`, state: "" })),
+  ];
+  const shown = rows.slice(0, todays.length ? ROWS : ROWS - 1);
+  const hidden = rows.length - shown.length;
+  return `
+    <span class="label">today</span>
+    ${todays.length ? "" : `<p class="none">nothing else on today</p>`}
+    <ul>${shown.map(({ event, span, state }) => `
+      <li class="${state}"><span class="span">${esc(span)}</span><span class="text">${esc(event.title)}</span></li>`).join("")}
+    </ul>
+    ${hidden > 0 ? `<p class="more">+${hidden} more</p>` : ""}`;
+}
+
+function tasksHtml(ctx) {
+  const left = openTasks(ctx);
+  const shown = left.slice(0, ROWS);
+  return `
+    <span class="label">to do · ${left.length} left</span>
+    ${left.length ? "" : `<p class="none">all done ~</p>`}
+    <ul>${shown.map(taskRow).join("")}</ul>
+    ${left.length > shown.length ? `<p class="more">+${left.length - shown.length} more</p>` : ""}`;
+}
+
+export function render(ctx, el) {
+  el.innerHTML = `
+    <div class="top">
+      <section class="tile clock" aria-label="time and weather">
+        <div class="time">${clockHtml()}</div>
+        <div class="date">${esc(longDate())}</div>
+        <div class="weather">${weatherHtml(ctx)}</div>
+      </section>
+      <section class="tile music" aria-label="now playing">${musicHtml(ctx, { cells: METER_CELLS })}</section>
+    </div>
+    <div class="bottom">
+      <section class="tile events" aria-label="calendar">${eventsHtml(ctx)}</section>
+      <section class="tile tasks" aria-label="to-dos">${tasksHtml(ctx)}</section>
+    </div>`;
+  const canvas = el.querySelector("canvas.art");
+  if (canvas) paintArt(ctx, canvas, ART_SIZE);
+}
+
+export function tick(ctx, el) {
+  const time = el.querySelector(".time");
+  if (time) time.innerHTML = clockHtml();
+  tickMeter(ctx, el);
+}
+
+export function tickMeter(ctx, el) {
+  const meter = el.querySelector(".meter");
+  if (meter && ctx.music.song) meter.innerHTML = meterHtml(ctx.music.progress(), ctx.music.song.durationMs, Number(meter.dataset.cells));
+}

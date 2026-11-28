@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>t1ld3 d4sh</title>
+  <meta name="description" content="t1ld3 on a desk screen: the time, the weather, what's playing, today and to-dos.">
+  <meta name="theme-color" content="#E7E7DD">
+  <link rel="icon" href="../icons/icon-192.png">
+  <style>html { background: #E7E7DD; } @media (prefers-color-scheme: dark) { html { background: #121311; } }</style>
+  <link rel="stylesheet" href="d4sh.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <!-- One fixed 1024x600 stage (a Fire 7 in landscape), scaled to fit
+       whatever screen it's on, so the laptop shows what the tablet will.
+       js/main.js fills the track with one page each. -->
+  <div class="stage">
+    <pre class="noise" aria-hidden="true"></pre>
+    <div class="timers" hidden></div>
+    <div class="viewport"><div class="track"></div></div>
+    <nav class="tabs" aria-label="pages"></nav>
+    <span class="status" aria-live="polite"></span>
+    <div class="calm" hidden></div>
+    <div class="overlay" hidden></div>
+  </div>
+</body>
+</html>

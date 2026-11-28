@@ -1,0 +1,541 @@
+// d4sh: t1ld3 on a desk screen. Full-screen pages, named in a tab bar
+// along the bottom (or swiped between): home, music, weather, to-do,
+// habits, calendar and the cookbook, in the order chosen in settings.
+// Left alone for a while it goes calm (calm.js); a tap wakes it to home.
+// It shares the phone app's sign-in and synced records (same site, same
+// localStorage), so signing in on either signs in both.
+import { applyAccent, SPECK_SHARE, speckColors } from "../../js/accent.js";
+import { Cloud } from "../../js/cloud.js";
+import { Data } from "../../js/data.js";
+import { Store, SyncEngine } from "../../js/store.js";
+import { Timers } from "../../js/timers.js";
+import { esc } from "../../js/ui.js";
+import { renderCalm } from "./calm.js";
+import { PAPER, tickTask } from "./common.js";
+import { HOME, loadLayout, saveLayout } from "./layout.js";
+import { Music } from "./music.js";
+import * as calendar from "./pages/calendar.js";
+import * as cookbook from "./pages/cookbook.js";
+import * as habits from "./pages/habits.js";
+import * as music from "./pages/music.js";
+import * as overview from "./pages/overview.js";
+import * as settings from "./pages/settings.js";
+import * as todo from "./pages/todo.js";
+import * as weatherPage from "./pages/weather.js";
+import { pretend, Spotify } from "./spotify.js";
+import { getWeather, searchCity } from "./weather.js";
+
+// Every page in its default order; settings always comes last.
+const ALL_PAGES = [overview, music, weatherPage, todo, habits, calendar, cookbook];
+const STAGE = [1024, 600];
+const SYNC_INTERVAL_MS = 60 * 1000;
+const WEATHER_INTERVAL_MS = 15 * 60 * 1000;
+// A swipe this far (stage pixels), or this fast (px/ms), turns the page.
+const SWIPE_DISTANCE = 120;
+const SWIPE_SPEED = 0.5;
+const NOISE = " .:;'`~*+-,";
+const NOISE_COLUMNS = 200;
+// The device's own city, if set here; otherwise the desktop's synced one.
+const CITY_KEY = "d4sh.city";
+
+const $ = (selector) => document.querySelector(selector);
+const root = document.documentElement;
+
+const cloud = new Cloud();
+const store = new Store();
+const sync = new SyncEngine(store, cloud);
+const data = new Data(store);
+const spotify = new Spotify();
+
+const ctx = {
+  cloud, store, sync, data, spotify,
+  music: new Music(spotify),
+  timers: new Timers(cloud),
+  night: false,
+  weather: { data: null, error: "", editing: false },
+  place() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CITY_KEY));
+      if (saved) return saved;
+    } catch {
+      // Fall through to the synced one.
+    }
+    const synced = data.setting("weather_location");
+    return synced && typeof synced === "object" && "latitude" in synced ? synced : null;
+  },
+  ownCity: () => localStorage.getItem(CITY_KEY) !== null,
+  clearOwnCity() {
+    localStorage.removeItem(CITY_KEY);
+    ctx.weather = { data: null, error: "", editing: false };
+    refreshWeather();
+  },
+  layout: loadLayout(ALL_PAGES.map((page) => page.name)),
+  setLayout(layout) {
+    ctx.layout = layout;
+    saveLayout(layout);
+    const name = pages[current]?.name;
+    buildTrack();
+    go(Math.max(0, pages.findIndex((page) => page.name === name)), false);
+  },
+  // Redraws every page that shows `kind` (a synced kind, or "music",
+  // "weather", "minute", "timers", "layout"); with none, every page.
+  render(kind) {
+    pages.forEach((page, index) => {
+      if (!kind || page.watches.has(kind)) renderPage(index);
+    });
+    if (calm && kind !== "timers") renderCalm(ctx, $(".calm"));
+  },
+};
+
+// The stage and its pages
+
+const track = $(".track");
+let current = 0;
+// The pages on show, in tab order.
+let pages = [];
+
+function buildTrack() {
+  const byName = new Map(ALL_PAGES.map((page) => [page.name, page]));
+  pages = [
+    ...ctx.layout.order.filter((name) => !ctx.layout.hidden.includes(name)).map((name) => byName.get(name)),
+    settings,
+  ];
+  track.innerHTML = pages.map((page) => `<section class="page page-${page.name}" aria-label="${esc(page.name)}"></section>`).join("");
+  pages.forEach((_, index) => renderPage(index));
+}
+
+function fitStage() {
+  const scale = Math.min(innerWidth / STAGE[0], innerHeight / STAGE[1]);
+  root.style.setProperty("--scale", String(scale));
+  return scale;
+}
+
+function pageElement(index) {
+  return track.children[index];
+}
+
+function renderPage(index) {
+  const el = pageElement(index);
+  // Don't wipe out something being typed.
+  if (el.contains(document.activeElement) && document.activeElement.matches("input")) return;
+  pages[index].render(ctx, el);
+}
+
+function moveTrack(offset = 0, animate = true) {
+  track.style.transition = animate ? "transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1)" : "none";
+  track.style.transform = `translateX(${-current * STAGE[0] + offset}px)`;
+}
+
+function go(index, animate = true) {
+  current = Math.max(0, Math.min(pages.length - 1, index));
+  moveTrack(0, animate);
+  renderTabs();
+  pages.forEach((_, page) => pageElement(page).setAttribute("aria-hidden", String(page !== current)));
+}
+
+function goHome() {
+  go(Math.max(0, pages.findIndex((page) => page.name === HOME)));
+}
+
+// The tab bar: every page on show by name, the current one lit.
+function renderTabs() {
+  $(".tabs").innerHTML = pages.map((page, index) => `
+    <button type="button" class="tab${index === current ? " on" : ""}" data-action="go" data-index="${index}"${index === current ? ' aria-current="page"' : ""}>${esc(page.name)}</button>`).join("");
+}
+
+// Calm: after the chosen while untouched (never while a page is busy,
+// i.e. cooking), cover everything with calm.js's quiet view. The first
+// touch only wakes it, to home; it doesn't also tap whatever was under it.
+
+let calm = false;
+let lastActivity = Date.now();
+
+function goCalm() {
+  calm = true;
+  goHome();
+  const el = $(".calm");
+  renderCalm(ctx, el);
+  el.hidden = false;
+}
+
+function wake() {
+  calm = false;
+  $(".calm").hidden = true;
+  goHome();
+}
+
+function activity(event) {
+  lastActivity = Date.now();
+  if (!calm) return;
+  event.preventDefault();
+  event.stopPropagation();
+  wake();
+  // Swallow the click (or key) this touch would otherwise make.
+  swallowClick = true;
+  setTimeout(() => {
+    swallowClick = false;
+  }, 500);
+}
+document.addEventListener("pointerdown", activity, true);
+document.addEventListener("keydown", activity, true);
+
+// Swiping: a horizontal drag moves the pages with the finger (or mouse);
+// vertical drags are left to scroll lists. Cooking mode keeps its swipes.
+
+let drag = null;
+let swallowClick = false;
+
+function swipeStart(event) {
+  if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+  if (event.target.closest("input, [data-noswipe]")) return;
+  drag = { x: event.clientX, y: event.clientY, time: Date.now(), axis: null, scale: fitStage() };
+}
+
+function swipeMove(event) {
+  if (!drag) return;
+  const dx = (event.clientX - drag.x) / drag.scale;
+  const dy = (event.clientY - drag.y) / drag.scale;
+  if (!drag.axis && Math.hypot(dx, dy) > 10) drag.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+  if (drag.axis !== "x") return;
+  drag.dx = dx;
+  if (pages[current].busy?.()) return;
+  // Resist past the first and last pages.
+  const edge = (current === 0 && dx > 0) || (current === pages.length - 1 && dx < 0);
+  moveTrack(edge ? dx / 4 : dx, false);
+}
+
+function swipeEnd() {
+  if (!drag) return;
+  const { axis, dx = 0, time } = drag;
+  drag = null;
+  if (axis !== "x") return;
+  swallowClick = true;
+  setTimeout(() => {
+    swallowClick = false;
+  }, 0);
+  const fast = Math.abs(dx) / Math.max(1, Date.now() - time) > SWIPE_SPEED;
+  const turn = Math.abs(dx) > SWIPE_DISTANCE || (fast && Math.abs(dx) > 30) ? (dx < 0 ? 1 : -1) : 0;
+  if (turn && pages[current].onSwipe?.(ctx, turn)) {
+    moveTrack();
+    return;
+  }
+  go(current + turn);
+}
+
+track.addEventListener("pointerdown", swipeStart);
+window.addEventListener("pointermove", swipeMove);
+window.addEventListener("pointerup", swipeEnd);
+window.addEventListener("pointercancel", () => {
+  drag = null;
+  moveTrack();
+});
+// A drag ends in a click on whatever it started on; that isn't a tap.
+document.addEventListener("click", (event) => {
+  if (swallowClick) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
+}, true);
+
+document.addEventListener("keydown", (event) => {
+  if (swallowClick || event.target.matches?.("input")) return;
+  if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+    const turn = event.key === "ArrowRight" ? 1 : -1;
+    if (!pages[current].onSwipe?.(ctx, turn)) go(current + turn);
+  }
+});
+
+// Theme: the synced choice, and in auto, night between sunset and sunrise
+// (from the weather; 7pm to 7am until it arrives), like the desktop.
+
+function isNight() {
+  const theme = data.setting("theme");
+  if (theme === "day" || theme === "night") return theme === "night";
+  const now = new Date();
+  const pad = (value) => String(value).padStart(2, "0");
+  const clock = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const sunrise = ctx.weather.data?.sunrise?.slice(11, 16) || "07:00";
+  const sunset = ctx.weather.data?.sunset?.slice(11, 16) || "19:00";
+  return clock < sunrise || clock >= sunset;
+}
+
+function applyTheme(force = false) {
+  const night = isNight();
+  if (!force && night === ctx.night) return;
+  ctx.night = night;
+  root.dataset.theme = night ? "night" : "day";
+  $('meta[name="theme-color"]').content = PAPER[night ? "night" : "day"].background;
+  applyAccent(data.setting("accent"), night);
+  fillNoise();
+  // The album art is drawn in the theme's colours.
+  ctx.render("music");
+}
+
+// Two rows of faint marks across the top that slowly drift.
+
+let noiseCells = [];
+
+function noiseGlyph(specks) {
+  if (Math.random() >= 0.18) return " ";
+  const mark = esc(NOISE[1 + Math.floor(Math.random() * (NOISE.length - 1))]);
+  if (Math.random() >= SPECK_SHARE) return mark;
+  return `<b style="color:${specks[Math.floor(Math.random() * specks.length)]};font-weight:400">${mark}</b>`;
+}
+
+function fillNoise() {
+  const specks = speckColors(data.setting("accent"), ctx.night);
+  noiseCells = Array.from({ length: 2 }, () => Array.from({ length: NOISE_COLUMNS }, () => noiseGlyph(specks)));
+  drawNoise();
+}
+
+function driftNoise() {
+  const specks = speckColors(data.setting("accent"), ctx.night);
+  for (const row of noiseCells) {
+    for (let count = 0; count < 4; count += 1) row[Math.floor(Math.random() * row.length)] = noiseGlyph(specks);
+  }
+  drawNoise();
+}
+
+function drawNoise() {
+  $(".noise").innerHTML = noiseCells.map((row) => row.join("")).join("\n");
+}
+
+// Weather
+
+async function refreshWeather() {
+  const where = ctx.place();
+  if (where) {
+    try {
+      ctx.weather.data = await getWeather(where);
+      ctx.weather.error = "";
+    } catch {
+      ctx.weather.error = "weather unavailable";
+    }
+  }
+  ctx.render("weather");
+  applyTheme();
+}
+
+// Cooking timers: a strip over the noise, and a beep when one ends.
+
+let audio = null;
+
+function beep() {
+  try {
+    audio ??= new AudioContext();
+    for (let index = 0; index < 3; index += 1) {
+      const start = audio.currentTime + index * 0.35;
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      tone.frequency.value = 880;
+      gain.gain.setValueAtTime(0.25, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+      tone.connect(gain).connect(audio.destination);
+      tone.start(start);
+      tone.stop(start + 0.3);
+    }
+  } catch {
+    // No sound here.
+  }
+}
+
+let doneTimers = null;
+
+function renderTimers() {
+  const lines = ctx.timers.lines();
+  const finished = new Set(lines.filter((line) => line.done).map((line) => line.id));
+  // Only beep for timers that end while the page is open.
+  if (doneTimers && [...finished].some((id) => !doneTimers.has(id))) beep();
+  doneTimers = finished;
+  const strip = $(".timers");
+  strip.hidden = !lines.length;
+  strip.innerHTML = lines.map((line) => `
+    <button type="button" class="timer${line.done ? " done" : ""}" data-action="timer-dismiss" data-id="${esc(line.id)}">
+      <strong>${esc(line.clock)}</strong> ${esc(line.label)} <span class="muted">x</span></button>`).join("");
+}
+
+// Sign-in, shared with the phone app
+
+function renderSignIn() {
+  const overlay = $(".overlay");
+  overlay.hidden = cloud.signedIn;
+  if (cloud.signedIn || overlay.querySelector("form")) return;
+  overlay.innerHTML = `
+    <form data-form="sign-in">
+      <pre aria-hidden="true">  .-------.  \n  | t1ld3 |  \n  '-------'  </pre>
+      <p class="muted">sign in with your t1ld3 account</p>
+      <input name="email" type="email" autocomplete="username" placeholder="email" required>
+      <input name="password" type="password" autocomplete="current-password" placeholder="password" required>
+      <p class="error" hidden></p>
+      <button type="submit" class="solid">sign in</button>
+    </form>`;
+}
+
+function renderStatus() {
+  const words = { offline: "offline", error: "sync error" };
+  $(".status").textContent = words[sync.status] ?? "";
+  $(".status").title = sync.message;
+}
+
+// Taps and forms, by name. Pages add their own.
+
+const ACTIONS = {
+  go: (_, target) => go(Number(target.dataset.index)),
+  "task-tick": (_, target) => tickTask(ctx, target.dataset.id),
+  "timer-dismiss": (_, target) => ctx.timers.dismiss(target.dataset.id),
+  "spotify-connect": () => spotify.connect().catch(() => {
+    ctx.music.error = "spotify sign-in needs https or 127.0.0.1";
+    ctx.render("music");
+  }),
+  "spotify-toggle": () => ctx.music.control("toggle"),
+  "spotify-next": () => ctx.music.control("next"),
+  "spotify-previous": () => ctx.music.control("previous"),
+  "spotify-volume": (_, target) => ctx.music.control("volume", Number(target.dataset.value)),
+  "city-edit": () => {
+    ctx.weather.editing = true;
+    ctx.render("weather");
+    pageElement(current).querySelector('form[data-form="city"] input')?.focus();
+  },
+  "city-cancel": () => {
+    ctx.weather.editing = false;
+    ctx.weather.error = "";
+    document.activeElement?.blur();
+    ctx.render("weather");
+  },
+  ...Object.assign({}, ...[...ALL_PAGES, settings].map((page) => page.actions ?? {})),
+};
+
+const FORMS = {
+  async "sign-in"(form) {
+    const error = form.querySelector(".error");
+    const submit = form.querySelector("button[type=submit]");
+    error.hidden = true;
+    submit.disabled = true;
+    submit.textContent = "signing in...";
+    try {
+      const session = await cloud.signIn(form.elements.email.value.trim(), form.elements.password.value);
+      sync.adoptUser(session.user_id);
+      await sync.syncNow();
+      $(".overlay").innerHTML = "";
+      renderSignIn();
+      ctx.render();
+      refreshWeather();
+    } catch (problem) {
+      error.textContent = problem.message;
+      error.hidden = false;
+      submit.disabled = false;
+      submit.textContent = "sign in";
+    }
+  },
+  async city(form) {
+    const name = form.elements.city.value.trim();
+    if (!name) return;
+    form.elements.city.blur();
+    try {
+      const place = await searchCity(name);
+      if (!place) {
+        ctx.weather.error = `couldn't find ${name}`;
+        ctx.render("weather");
+        return;
+      }
+      localStorage.setItem(CITY_KEY, JSON.stringify(place));
+      form.elements.city.value = "";
+      ctx.weather = { data: null, error: "", editing: false };
+      ctx.render("weather");
+      refreshWeather();
+    } catch {
+      ctx.weather.error = "can't reach the weather server";
+      ctx.render("weather");
+    }
+  },
+};
+
+document.addEventListener("click", (event) => {
+  const target = event.target.closest("[data-action]");
+  if (target && !target.disabled) ACTIONS[target.dataset.action]?.(ctx, target);
+});
+
+document.addEventListener("submit", (event) => {
+  const form = event.target.closest("[data-form]");
+  if (!form) return;
+  event.preventDefault();
+  FORMS[form.dataset.form]?.(form);
+});
+
+// Keep it current
+
+store.listeners.push((kinds) => {
+  if (kinds.has("setting")) {
+    applyTheme(true);
+    if (!localStorage.getItem(CITY_KEY) && !ctx.weather.data) refreshWeather();
+  }
+  for (const kind of kinds) ctx.render(kind);
+});
+sync.listeners.push(() => {
+  renderStatus();
+  renderSignIn();
+});
+ctx.music.listeners.push(() => ctx.render("music"));
+// Timers tell us every second while any exist. The strip redraws each
+// time; pages only when one starts, ends or is cleared (they tick the
+// countdowns themselves).
+let timerStates = "";
+ctx.timers.listeners.push(() => {
+  renderTimers();
+  const states = ctx.timers.list.map((timer) => `${timer.id}:${Boolean(timer.doneAt)}`).join(",");
+  if (states !== timerStates) {
+    timerStates = states;
+    ctx.render("timers");
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  sync.syncNow();
+  ctx.music.refresh();
+  ctx.render();
+});
+
+window.addEventListener("resize", fitStage);
+
+let lastMinute = null;
+setInterval(() => {
+  pages.forEach((page, index) => page.tick?.(ctx, pageElement(index)));
+  if (calm) renderCalm(ctx, $(".calm"));
+  const minute = Math.floor(Date.now() / 60000);
+  if (minute !== lastMinute) {
+    lastMinute = minute;
+    // Events move from "next" to "now" to gone, and the day turns over.
+    ctx.render("minute");
+    applyTheme();
+  }
+  const wait = ctx.layout.calm * 1000;
+  const busy = pages.some((page) => page.busy?.());
+  if (busy) lastActivity = Date.now();
+  if (!calm && wait && !drag && cloud.signedIn && Date.now() - lastActivity > wait) goCalm();
+}, 1000);
+setInterval(driftNoise, 1500);
+setInterval(() => {
+  if (document.visibilityState === "visible") sync.syncNow();
+}, SYNC_INTERVAL_MS);
+setInterval(refreshWeather, WEATHER_INTERVAL_MS);
+
+// The phone app's service worker covers this folder too, so it opens offline.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(() => {});
+
+buildTrack();
+fitStage();
+applyTheme(true);
+const spotifyProblem = await spotify.finishConnect();
+if (spotifyProblem) ctx.music.error = spotifyProblem;
+// A stand-in Spotify (?spotify=, local tests only) connects by itself.
+else if (pretend && !spotify.connected) await spotify.connect();
+// ?page=<name> opens on that page (handy for testing).
+const startPage = new URLSearchParams(location.search).get("page");
+go(Math.max(0, pages.findIndex((page) => page.name === startPage)), false);
+renderSignIn();
+renderTimers();
+renderStatus();
+if (cloud.signedIn) sync.syncNow();
+refreshWeather();
+ctx.music.refresh();

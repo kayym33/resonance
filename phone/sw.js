@@ -6,6 +6,12 @@ const SHELL = [
   "js/accent.js", "js/app.js", "js/cloud.js", "js/config.js", "js/data.js", "js/events.js", "js/gestures.js", "js/push.js",
   "js/recipes.js", "js/store.js", "js/timers.js", "js/ui.js",
   "js/views/calendar.js", "js/views/cookbook.js", "js/views/me.js", "js/views/today.js", "js/views/todo.js",
+  // The desk dashboard (d4sh/), which shares this worker.
+  "d4sh/", "d4sh/index.html", "d4sh/d4sh.css",
+  "d4sh/js/art.js", "d4sh/js/calm.js", "d4sh/js/common.js", "d4sh/js/layout.js", "d4sh/js/main.js", "d4sh/js/music.js",
+  "d4sh/js/spotify.js", "d4sh/js/weather.js",
+  "d4sh/js/pages/calendar.js", "d4sh/js/pages/cookbook.js", "d4sh/js/pages/habits.js", "d4sh/js/pages/music.js",
+  "d4sh/js/pages/overview.js", "d4sh/js/pages/settings.js", "d4sh/js/pages/todo.js", "d4sh/js/pages/weather.js",
 ];
 
 self.addEventListener("install", (event) => {
@@ -30,7 +36,9 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached ?? caches.match("index.html"))),
+      .catch(() => caches.match(event.request).then((cached) => cached ?? caches.match(
+        url.pathname.includes("/d4sh/") ? "d4sh/index.html" : "index.html",
+      ))),
   );
 });
 

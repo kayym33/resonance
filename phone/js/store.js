@@ -6,10 +6,11 @@ import { AuthError, CloudError } from "./cloud.js";
 
 const RECORDS_KEY = "t1ld3.records";
 const SYNC_KEY = "t1ld3.sync";
-// The kinds this app shows; the desktop's launcher commands stay there.
-export const KINDS = ["task", "event", "recipe", "setting", "profile"];
+// The kinds this app syncs; the desktop's launcher commands stay there.
+// Habits are only shown by the desk dashboard (d4sh/) so far.
+export const KINDS = ["task", "event", "recipe", "habit", "setting", "profile"];
 // Newer than some servers' schema, so pushed on their own (see sync.py).
-const NEWER_KINDS = ["recipe"];
+const NEWER_KINDS = ["recipe", "habit"];
 const PUSH_BATCH = 500;
 
 function readJson(key, fallback) {
@@ -205,7 +206,7 @@ export class SyncEngine {
       }
       if (changed.size) this.store.changed(changed, false);
       this.lastSynced = Date.now();
-      this.setStatus("synced", refused.size ? "recipes wait for the server" : "");
+      this.setStatus("synced", refused.size ? `${[...refused].map((kind) => `${kind}s`).join(" and ")} wait for the server` : "");
     } catch (error) {
       if (error instanceof AuthError) {
         this.setStatus(this.cloud.signedIn ? "error" : "local", error.message);
