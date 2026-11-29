@@ -38,12 +38,16 @@ export function musicHtml(ctx, { cells, big = false } = {}) {
       </div>`;
   }
   if (!song) {
+    const { devices, starting } = ctx.music;
+    const hint = starting ? `starting on ${starting.name}...` : devices.length ? "play on:" : "play something on spotify";
+    const buttons = starting ? "" : devices.map((device) => `<button type="button" data-action="spotify-play-on" data-device="${esc(device.id)}">${esc(device.name)}</button>`).join("");
     return `
       <canvas class="art" aria-hidden="true"></canvas>
       <div class="info">
         <span class="label">now playing</span>
         <div class="title muted">nothing playing</div>
-        <div class="device ${error ? "error" : ""}">${esc(error || "play something on spotify")}</div>
+        <div class="device ${error ? "error" : ""}">${esc(error || hint)}</div>
+        ${buttons ? `<div class="play-on">${buttons}</div>` : ""}
       </div>`;
   }
   return `
