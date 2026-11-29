@@ -62,6 +62,12 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const target = new URL(event.notification.data?.url || "./", self.registration.scope).href;
+  // Another site (a news story sent from d4sh): open it on its own rather
+  // than taking over the app's window.
+  if (new URL(target).origin !== self.location.origin) {
+    event.waitUntil(self.clients.openWindow(target));
+    return;
+  }
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
       const open = windows.find((client) => client.url.startsWith(self.registration.scope));

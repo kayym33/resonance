@@ -37,6 +37,7 @@ function parse(xml) {
     summary: field(item, "description"),
     // The same story keeps its address across feeds; tracking bits differ.
     key: field(item, "link").split(/[?#]/)[0],
+    link: field(item, "link").split(/[?#]/)[0],
     published: new Date(field(item, "pubDate")).toISOString(),
   })).filter((story) => story.title && story.key);
 }
@@ -69,7 +70,7 @@ for (const [name, feed, count] of FEEDS) {
     seen.add(story.key);
     seen.add(story.title.toLowerCase());
   }
-  sections.push({ name, items: picked.map(({ title, summary, published }) => ({ title, summary, published })) });
+  sections.push({ name, items: picked.map(({ title, summary, link, published }) => ({ title, summary, link, published })) });
 }
 
 const out = process.argv[2] ?? "news.json";

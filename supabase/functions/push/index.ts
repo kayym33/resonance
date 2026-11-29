@@ -1,4 +1,5 @@
-// POST {title, body}: push a notification to the signed-in user's phones.
+// POST {title, body, url?}: push a notification to the signed-in user's
+// phones; tapping it opens url (https only), e.g. a news story from d4sh.
 // Used by the desktop (finished cooking timers, the "phone" command) and
 // the phone's "send a test". GET returns the VAPID public key the phone
 // subscribes with.
@@ -11,6 +12,7 @@ import { CORS_HEADERS, json, sendToAll } from "../_shared/webpush.ts";
 
 const MAX_TITLE = 120;
 const MAX_BODY = 500;
+const MAX_URL = 500;
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
@@ -29,7 +31,7 @@ Deno.serve(async (request) => {
   }
   if (request.method !== "POST") return json({ error: "use POST" }, 405);
 
-  let message: { title?: unknown; body?: unknown };
+  let message: { title?: unknown; body?: unknown; url?: unknown };
   try {
     message = await request.json();
   } catch {
@@ -38,13 +40,24 @@ Deno.serve(async (request) => {
   const title = typeof message.title === "string" ? message.title.slice(0, MAX_TITLE) : "";
   const body = typeof message.body === "string" ? message.body.slice(0, MAX_BODY) : "";
   if (!title && !body) return json({ error: "nothing to send" }, 400);
+  // Only web links: the phone opens it when the notification is tapped.
+  let url: string | undefined;
+  if (typeof message.url === "string" && message.url) {
+    try {
+      const parsed = new URL(message.url);
+      if (parsed.protocol !== "https:" || message.url.length > MAX_URL) throw new Error();
+      url = parsed.href;
+    } catch {
+      return json({ error: "url must be an https link" }, 400);
+    }
+  }
 
   const { data: subscriptions, error: queryError } = await client
     .from("push_subscriptions")
     .select("endpoint, p256dh, auth");
   if (queryError) return json({ error: queryError.message }, 500);
   try {
-    const sent = await sendToAll(client, subscriptions ?? [], { title: title || "t1ld3", body });
+    const sent = await sendToAll(client, subscriptions ?? [], { title: title || "t1ld3", body, url });
     return json({ sent });
   } catch (sendError) {
     return json({ error: (sendError as Error).message }, 500);
