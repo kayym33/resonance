@@ -7,7 +7,9 @@ desktop's `phone <note>` command) are pushed from two small Supabase edge
 functions, because iOS doesn't let a home-screen app schedule its own.
 
 It's plain HTML, CSS and JavaScript modules, with no build step.
-GitHub Pages serves this folder as it is.
+GitHub Pages serves this folder as it is. The same site also serves
+**d4sh**, a dashboard for a tablet in kiosk mode, at `/d4sh/`; see
+[`d4sh/README.md`](d4sh/README.md).
 
 ## Setting it up (once)
 
@@ -57,7 +59,8 @@ You need the Supabase dashboard, a terminal in this repo (with Node, for
    `t1ld3.kaylamc.uk`, Enforce HTTPS). The DNS for kaylamc.uk is at LCN,
    where `t1ld3` is a CNAME to `kayym33.github.io`. Every push to `main`
    that touches `phone/` deploys it (`.github/workflows/phone.yml`), or
-   run the workflow by hand from the Actions tab. Keep the address: the
+   run the workflow by hand from the Actions tab. It also deploys every
+   morning at 7 (UK time) to fetch d4sh's news and markets. Keep the address: the
    phone keeps its sign-in, data and notification permission per address,
    so moving it means adding it to the home screen again.
 
@@ -94,6 +97,10 @@ app, not in a Safari tab.
   tab you're on goes back to its first page. `splash/` holds a launch
   screen for each iPhone size; a new iPhone size needs its own image, or
   it opens on a blank screen.
+- The `push` function takes `{title, body}` and an optional https `url`,
+  which the notification opens when tapped (d4sh uses it to send news
+  stories). Redeploy it after changing it:
+  `npx supabase functions deploy push --no-verify-jwt`.
 - `?api=<url>` points a copy served from `localhost` at a stand-in
   server, for testing. It's ignored anywhere else, so a link can't send
   your password to another server.

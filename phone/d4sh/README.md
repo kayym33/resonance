@@ -1,0 +1,105 @@
+# d4sh
+
+t1ld3 on a little screen: a dashboard for a cheap 7-inch tablet in kiosk
+mode, at <https://t1ld3.kaylamc.uk/d4sh/>. It signs into the same t1ld3
+account as the desktop and phone apps, and controls Spotify on whatever
+device is playing (an Echo, the laptop, a phone).
+
+It's part of the phone site: the same plain JS modules, no build step, the
+same service worker (`../sw.js`) and the same GitHub Pages deploy.
+
+## Pages
+
+Swipe between them or tap the tab bar. Each tablet keeps its own tab order
+and hidden tabs (**settings**); home can't be hidden.
+
+- **home**: the time, weather (with "rain from 16:00" when rain's likely
+  later today), now playing, today's events and the first to-dos.
+- **music**: big art and controls, volume, a sleep timer (15/30/60 min,
+  then pause), quick-start playlists, and **switch** to move what's playing
+  to another device. With nothing playing, it lists the devices to start on.
+- **weather**: the next hours and days.
+- **news**: this morning's BBC headlines (5 tech, 5 business, 3 Scotland,
+  3 UK) with their one-line summaries, and a markets row. Tap a story to
+  send it to the phone as a notification that opens the article.
+- **to-do**, **habits**, **calendar**, **cookbook** (with a cooking mode and
+  big timers), **settings**.
+
+After a while untouched it goes **calm**: just the time and three quiet
+lines. The first time it's turned on or woken between 5am and noon, a
+**morning view** comes first: weather, today's plans, what's left, the top
+headlines and the markets. One tap goes home, and it shows once a day.
+
+## Setting up a tablet
+
+Tested on a 2019 Amazon Fire 7 (Fire OS 7.3) with Fully Kiosk Browser.
+
+1. Update the tablet and **Silk** first. Old browser engines can't run d4sh
+   and show a blank page with just the tab bar's line.
+2. In the Spotify dashboard (the desktop app's Spotify app), add
+   `https://t1ld3.kaylamc.uk/d4sh/` under **Redirect URIs**, with the
+   trailing slash, and **Save**.
+3. Install **Fully Kiosk Browser** from fully-kiosk.com (the APK; the Fire
+   needs "apps from unknown sources" allowed for Silk). Start URL
+   `https://t1ld3.kaylamc.uk/d4sh`, keep the screen on, launch on boot,
+   landscape.
+4. Sign in with the t1ld3 account, then connect Spotify on the music page.
+   An Echo shows up as a device once Spotify is linked in the Alexa app.
+
+**After an update:** GitHub Pages lets browsers keep files for 10 minutes
+and Fully keeps its own cache, so a new version can take a while to show.
+Clear Fully's cache (Fully's menu → Settings → Advanced Web Settings) and
+reload.
+
+## How it works
+
+- `js/main.js` builds the pages (`js/pages/*.js`, each exporting `name`,
+  `watches`, `render`, maybe `tick`), handles swiping, calm mode, the
+  morning view and every `data-action` button. `ctx.render(kind)` redraws
+  the pages that watch that kind.
+- `js/layout.js` holds this screen's own arrangement in localStorage (not
+  synced). New pages go on the end of a saved order, before settings.
+- `js/spotify.js` signs in with PKCE in the browser (no secret; the desktop
+  app's client ID) and keeps the token in localStorage, with its `scope`.
+  The playlist scopes came later, so an older sign-in gets a "reconnect
+  spotify" link on the music page. `devices()` sorts by name, because
+  Spotify lists them in no fixed order and the buttons would swap on every
+  poll.
+- `js/music.js` polls every 5 seconds while visible, and holds the device
+  list, the "starting on ..." and picker states, the sleep timer
+  (localStorage `d4sh.sleep`) and the playlists. The sleep timer only fires
+  while the tablet is on: timers stop when the screen is switched off.
+- **News and markets** come from `news.json`, which
+  `.github/scripts/news.mjs` writes while the site deploys. The browser
+  can't read the BBC feeds itself (no CORS). The markets are the last two
+  closes from Yahoo's unofficial chart API (no key); if it fails, the row
+  is left out. `.github/workflows/phone.yml` deploys every morning at 7 UK
+  time: the cron fires at 06:00 and 07:00 UTC, and its `when` job skips
+  whichever isn't 7am in London. `news.json` is generated, never
+  committed (it's in `.gitignore`).
+- **Sending a story** calls the `push` edge function with `{title, body,
+  url}`. The function only accepts https links, and the service worker
+  opens a link to another site with `openWindow` instead of navigating the
+  app. After changing the function, deploy it:
+  `npx supabase functions deploy push --no-verify-jwt --yes`.
+- **Morning view** (`js/morning.js`): shown on load, on `visibilitychange`,
+  on waking from calm, or after a gap of more than 5 minutes between the
+  1-second ticks, since not every tablet reports the screen coming on.
+  `d4sh.morning` in localStorage remembers the day it was shown.
+- New files must go in `SHELL` in `../sw.js`, or d4sh breaks offline.
+
+## Testing locally
+
+Serve `phone/` and open `http://127.0.0.1:<port>/d4sh/`:
+
+```bash
+cd phone && python3 -m http.server 8771 --bind 127.0.0.1
+```
+
+- `?page=<name>` opens on that page.
+- `?api=<url>` and `?spotify=<url>` point it at stand-in servers for the
+  t1ld3 API and Spotify. They only work on localhost and with a local
+  server, so a link can't send a sign-in elsewhere. Spotify only allows
+  `http` redirects for `127.0.0.1`, not `localhost`.
+- For the news page, write a `news.json` first:
+  `node .github/scripts/news.mjs phone/d4sh/news.json` (then delete it).
