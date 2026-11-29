@@ -13,6 +13,7 @@
   --accent: #E8642C;
   --accent-text: #B44718;
   --warning: #B44718;
+  --cancelled: #C62828;
   --mono: ui-monospace, "SF Mono", Menlo, "DejaVu Sans Mono", "Droid Sans Mono", monospace;
   color-scheme: light;
 }
@@ -27,6 +28,7 @@
   --hover: #262722;
   --field: #1B1C19;
   --warning: #F08A5D;
+  --cancelled: #FF6B6B;
   color-scheme: dark;
 }
 
@@ -654,3 +656,10 @@ form.city input { flex: 1; }
 .wall-note button { flex: none; min-height: 0; padding: 4px 14px; border: 0; background: none; color: inherit; font-size: 20px; font-weight: 700; }
 .calm-lines .note, .morning .note { color: var(--accent-text); }
 .morning .note { font-size: 18px; margin-top: 14px; }
+
+/* Weekday mornings: home's bottom row gains trains between today and to-do. */
+.bottom.commute { grid-template-columns: 1fr 1fr 1fr; }
+.bottom.commute .events .span { width: 11ch; }
+.trains .span { width: 11ch; flex: none; color: var(--muted); }
+.trains .span em { font-style: normal; color: var(--accent-text); }
+.trains li.cancelled, .trains li.cancelled .span { color: var(--cancelled); }
