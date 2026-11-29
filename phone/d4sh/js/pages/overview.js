@@ -3,7 +3,7 @@
 import { addDays, eventSpan, sortEvents } from "../../../js/events.js";
 import { esc, longDate, today } from "../../../js/ui.js";
 import { clockHtml, eventState, meterHtml, nowMinutes, openTasks, paintArt, taskRow } from "../common.js";
-import { TRAINS, trainTime } from "../trains.js";
+import { TRAINS, trainsReady, trainTime } from "../trains.js";
 import { rainText } from "../weather.js";
 import { cityForm } from "./weather.js";
 
@@ -184,6 +184,7 @@ function tasksHtml(ctx) {
 }
 
 export function render(ctx, el) {
+  const trains = trainTime() && trainsReady();
   el.innerHTML = `
     <div class="top">
       <section class="tile clock" aria-label="time and weather">
@@ -193,9 +194,9 @@ export function render(ctx, el) {
       </section>
       <section class="tile music" aria-label="now playing">${musicHtml(ctx, { cells: METER_CELLS })}</section>
     </div>
-    <div class="bottom${trainTime() ? " commute" : ""}">
+    <div class="bottom${trains ? " commute" : ""}">
       <section class="tile events" aria-label="calendar">${eventsHtml(ctx)}</section>
-      ${trainTime() ? `<section class="tile trains" aria-label="trains">${trainsHtml(ctx)}</section>` : ""}
+      ${trains ? `<section class="tile trains" aria-label="trains">${trainsHtml(ctx)}</section>` : ""}
       <section class="tile tasks" aria-label="to-dos">${tasksHtml(ctx)}</section>
     </div>`;
   const canvas = el.querySelector("canvas.art");

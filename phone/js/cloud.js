@@ -7,7 +7,13 @@ const SESSION_KEY = "t1ld3.session";
 const REFRESH_MARGIN = 60;
 const PAGE_SIZE = 1000;
 
-export class CloudError extends Error {}
+// status: the server's HTTP status, when it answered.
+export class CloudError extends Error {
+  constructor(message, status = null) {
+    super(message);
+    this.status = status;
+  }
+}
 export class AuthError extends CloudError {}
 
 function loadSession() {
@@ -79,9 +85,9 @@ export class Cloud {
       }
       // The push functions and their table come from a one-time setup.
       if (response.status === 404 && (path.startsWith("/functions/") || path.includes("push_subscriptions"))) {
-        throw new CloudError("notifications aren't set up on the server yet (phone/README.md, steps 1 to 4)");
+        throw new CloudError("notifications aren't set up on the server yet (phone/README.md, steps 1 to 4)", 404);
       }
-      throw new CloudError(message);
+      throw new CloudError(message, response.status);
     }
     return data;
   }
