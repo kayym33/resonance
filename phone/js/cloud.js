@@ -206,8 +206,8 @@ export class Cloud {
     await this.request("DELETE", `/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`);
   }
 
-  async sendPush(title, body) {
-    const data = await this.request("POST", "/functions/v1/push", { title, body });
+  async sendPush(title, body, url) {
+    const data = await this.request("POST", "/functions/v1/push", url ? { title, body, url } : { title, body });
     return Number(data?.sent ?? 0);
   }
 

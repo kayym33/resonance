@@ -326,12 +326,35 @@ async function refreshNews() {
   try {
     const response = await fetch("news.json", { cache: "no-store" });
     if (!response.ok) throw new Error(String(response.status));
-    ctx.news = { data: await response.json(), error: "" };
+    ctx.news = { ...ctx.news, data: await response.json(), error: "" };
   } catch {
     // Keep the last news shown; only say so if there's none.
     if (!ctx.news.data) ctx.news.error = "no news yet: it arrives at 7am";
   }
   ctx.render("news");
+}
+
+async function sendStory(link) {
+  const story = ctx.news.data?.sections?.flatMap((section) => section.items).find((item) => item.link === link);
+  if (!story || ctx.news.sending) return;
+  ctx.news.sending = link;
+  ctx.render("news");
+  let message;
+  try {
+    const sent = await cloud.sendPush(story.title, story.summary || "tap to read", link);
+    message = sent ? "sent to your phone" : "no phone has notifications on";
+  } catch {
+    message = "couldn't send it: try again";
+  }
+  ctx.news.sending = null;
+  ctx.news.sent = { link, message };
+  ctx.render("news");
+  setTimeout(() => {
+    if (ctx.news.sent?.link === link) {
+      ctx.news.sent = null;
+      ctx.render("news");
+    }
+  }, 4000);
 }
 
 // Cooking timers: a strip over the noise, and a beep when one ends.
@@ -412,6 +435,7 @@ const ACTIONS = {
   "spotify-play-on": (_, target) => ctx.music.control("play-on", target.dataset.device),
   "spotify-pick": () => ctx.music.control("pick"),
   "spotify-pick-cancel": () => ctx.music.control("pick-cancel"),
+  "news-send": (_, target) => sendStory(target.dataset.link),
   "city-edit": () => {
     ctx.weather.editing = true;
     ctx.render("weather");
