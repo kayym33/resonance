@@ -3,6 +3,7 @@
 import { addDays, eventSpan, sortEvents } from "../../../js/events.js";
 import { esc, longDate, today } from "../../../js/ui.js";
 import { clockHtml, eventState, meterHtml, nowMinutes, openTasks, paintArt, taskRow } from "../common.js";
+import { rainText } from "../weather.js";
 import { cityForm } from "./weather.js";
 
 const ART_SIZE = 220;
@@ -22,6 +23,7 @@ function weatherHtml(ctx) {
     <div>
       <div class="temp">${esc(weather.temperature)}°</div>
       <div class="what">${esc(weather.description)}</div>
+      ${rainText(weather) ? `<div class="rain">${esc(rainText(weather))}</div>` : ""}
       <div class="more">feels ${esc(weather.feelsLike)}° · hi ${esc(weather.high)} · lo ${esc(weather.low)}</div>
       <div class="more"><button type="button" class="link" data-action="city-edit">${esc(weather.location)}</button></div>
     </div>`;
@@ -38,16 +40,20 @@ export function musicHtml(ctx, { cells, big = false } = {}) {
       </div>`;
   }
   if (!song) {
-    const { devices, starting } = ctx.music;
-    const hint = starting ? `starting on ${starting.name}...` : devices.length ? "play on:" : "play something on spotify";
+    const { devices, starting, pending } = ctx.music;
+    const hint = starting ? `starting on ${starting.name}...`
+      : pending ? (devices.length ? `play ${pending.name} on:` : "no devices on spotify right now")
+      : devices.length ? "play on:" : "play something on spotify";
     const buttons = starting ? "" : devices.map((device) => `<button type="button" data-action="spotify-play-on" data-device="${esc(device.id)}">${esc(device.name)}</button>`).join("");
+    const cancel = pending ? `<button type="button" class="cancel" data-action="spotify-pick-cancel">cancel</button>` : "";
     return `
       <canvas class="art" aria-hidden="true"></canvas>
       <div class="info">
         <span class="label">now playing</span>
         <div class="title muted">nothing playing</div>
         <div class="device ${error ? "error" : ""}">${esc(error || hint)}</div>
-        ${buttons ? `<div class="play-on">${buttons}</div>` : ""}
+        ${big && !pending && !starting ? playlistsHtml(ctx) : ""}
+        ${buttons || cancel ? `<div class="play-on">${buttons}${cancel}</div>` : ""}
       </div>`;
   }
   const { picking, starting } = ctx.music;
@@ -63,8 +69,10 @@ export function musicHtml(ctx, { cells, big = false } = {}) {
         <div class="device ${error ? "error" : ""}">${esc(error || where)}</div>
         ${canSwitch ? `<button type="button" class="link switch" data-action="spotify-pick">switch</button>` : ""}
       </div>
+      ${big && !picking ? playlistsHtml(ctx) : ""}
       <div class="meter" data-cells="${cells}">${meterHtml(ctx.music.progress(), song.durationMs, cells)}</div>
       ${big ? volumeHtml(song) : ""}
+      ${big && !picking ? sleepHtml(ctx) : ""}
       ${picking ? pickerHtml(ctx.music.devices) : `
       <div class="controls">
         <button type="button" data-action="spotify-previous" aria-label="previous">|&lt;&lt;</button>
@@ -84,6 +92,31 @@ function pickerHtml(devices) {
         ${buttons || `<span class="none">no other devices on spotify right now</span>`}
         <button type="button" class="cancel" data-action="spotify-pick-cancel">cancel</button>
       </div>`;
+}
+
+// Quick-start playlists (music page): the first few from the library, in
+// one row (long names are cut short).
+const PLAYLISTS_SHOWN = 4;
+function playlistsHtml(ctx) {
+  if (!ctx.spotify.canSeePlaylists) {
+    return `<div class="playlists"><button type="button" class="link" data-action="spotify-connect">reconnect spotify to see your playlists</button></div>`;
+  }
+  const shown = ctx.music.playlists.slice(0, PLAYLISTS_SHOWN);
+  if (!shown.length) return "";
+  return `<div class="playlists" data-noswipe>${shown.map((playlist) => `<button type="button" class="chip" data-action="spotify-playlist" data-uri="${esc(playlist.uri)}">${esc(playlist.name)}</button>`).join("")}</div>`;
+}
+
+// The sleep timer (music page): pause Spotify after a while.
+const SLEEP_CHOICES = [15, 30, 60];
+export function sleepLeft(ctx) {
+  const left = Math.max(0, Math.ceil((ctx.music.sleepAt - Date.now()) / 60000));
+  return `stops in ${left} min`;
+}
+function sleepHtml(ctx) {
+  if (ctx.music.sleepAt) {
+    return `<div class="sleep" data-noswipe><span class="muted">sleep</span><span class="left">${esc(sleepLeft(ctx))}</span><button type="button" class="link" data-action="sleep-set" data-value="0">cancel</button></div>`;
+  }
+  return `<div class="sleep" data-noswipe><span class="muted">sleep</span>${SLEEP_CHOICES.map((minutes) => `<button type="button" class="chip" data-action="sleep-set" data-value="${minutes}">${minutes}m</button>`).join("")}</div>`;
 }
 
 // Ten cells; tapping one sets the volume to it.

@@ -1,5 +1,7 @@
 // The morning news for d4sh: a few stories from BBC News's RSS feeds,
-// each with its one-line summary, written as JSON next to the dashboard.
+// each with its one-line summary, plus the markets' last closing prices
+// (from Yahoo Finance's unofficial chart API, no key), written as JSON
+// next to the dashboard.
 // Run while the phone site is deployed (.github/workflows/phone.yml), since
 // browsers can't read the feeds directly (no CORS). Never fails the deploy:
 // a feed that can't be fetched is just left out.
@@ -17,6 +19,15 @@ const FEEDS = [
 ];
 // Older stories only fill in when there aren't enough recent ones.
 const FRESH_HOURS = 36;
+// [name shown, Yahoo symbol, whether it's an index (no currency sign)].
+const MARKETS = [
+  ["S&P 500", "^GSPC", true],
+  ["Nasdaq", "^IXIC", true],
+  ["JPMorgan", "JPM", false],
+  ["Nvidia", "NVDA", false],
+  ["Apple", "AAPL", false],
+  ["Microsoft", "MSFT", false],
+];
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };
 function decode(text) {
@@ -73,6 +84,35 @@ for (const [name, feed, count] of FEEDS) {
   sections.push({ name, items: picked.map(({ title, summary, link, published }) => ({ title, summary, link, published })) });
 }
 
+// The last close and the change on the close before. Yahoo's chart API is
+// unofficial: if it stops answering, the markets row just goes away.
+async function fetchMarket([name, symbol, index]) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=1d`;
+  const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (d4sh news)" }, signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const result = (await response.json())?.chart?.result?.[0];
+  const closes = (result?.indicators?.quote?.[0]?.close ?? []).filter((value) => typeof value === "number");
+  const times = result?.timestamp ?? [];
+  if (closes.length < 2) throw new Error("not enough prices");
+  const [previous, last] = closes.slice(-2);
+  return {
+    name,
+    price: Math.round(last * 100) / 100,
+    change: Math.round(((last - previous) / previous) * 1000) / 10,
+    currency: index ? null : result.meta?.currency ?? null,
+    day: times.length ? new Date(times[times.length - 1] * 1000).toISOString().slice(0, 10) : null,
+  };
+}
+
+const markets = [];
+for (const market of MARKETS) {
+  try {
+    markets.push(await fetchMarket(market));
+  } catch (error) {
+    console.warn(`skipped ${market[0]}: ${error.message}`);
+  }
+}
+
 const out = process.argv[2] ?? "news.json";
-writeFileSync(out, JSON.stringify({ updated: new Date().toISOString(), source: "BBC News", sections }, null, 1));
-console.log(`wrote ${out}: ${sections.map((section) => `${section.name} ${section.items.length}`).join(", ")}`);
+writeFileSync(out, JSON.stringify({ updated: new Date().toISOString(), source: "BBC News", sections, markets }, null, 1));
+console.log(`wrote ${out}: ${sections.map((section) => `${section.name} ${section.items.length}`).join(", ")}, markets ${markets.length}`);

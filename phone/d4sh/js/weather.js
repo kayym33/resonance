@@ -44,6 +44,8 @@ export async function searchCity(name) {
 
 // Hours of the hourly forecast and days of the daily one to keep.
 const HOURS = 12;
+// A chance of rain (%) high enough to mention.
+const RAIN_LIKELY = 50;
 const DAYS = 6;
 
 export async function getWeather(location) {
@@ -73,6 +75,12 @@ export async function getWeather(location) {
       rain: hourly.precipitation_probability?.[index] ?? null,
     };
   });
+  // The rest of today, this hour included: when rain is likely (see rainText).
+  const today = String(current.time).slice(0, 10);
+  const rainToday = hourly.time
+    .map((time, index) => ({ time: time.slice(11, 16), day: time.slice(0, 10), index }))
+    .filter(({ day, index }) => day === today && index >= first)
+    .map(({ time, index }) => ({ time, likely: (hourly.precipitation_probability?.[index] ?? 0) >= RAIN_LIKELY }));
   const days = daily.time.slice(1).map((day, offset) => {
     const index = offset + 1;
     return {
@@ -96,5 +104,19 @@ export async function getWeather(location) {
     sunset: daily.sunset[0],
     hours,
     days,
+    rainToday,
   };
+}
+
+// "rain from 16:00", "rain until 15:00", "rain all day", or null when the
+// rest of today looks dry.
+export function rainText(weather) {
+  const hours = weather?.rainToday ?? [];
+  if (!hours.length) return null;
+  if (hours[0].likely) {
+    const stop = hours.find((hour) => !hour.likely);
+    return stop ? `rain until ${stop.time}` : "rain all day";
+  }
+  const start = hours.find((hour) => hour.likely);
+  return start ? `rain from ${start.time}` : null;
 }

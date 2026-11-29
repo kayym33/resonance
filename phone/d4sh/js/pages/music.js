@@ -1,6 +1,6 @@
 // The music page: big art, the controls and the volume.
 import { paintArt, trail } from "../common.js";
-import { musicHtml, tickMeter } from "./overview.js";
+import { musicHtml, sleepLeft, tickMeter } from "./overview.js";
 
 const ART_SIZE = 420;
 
@@ -17,4 +17,6 @@ export function render(ctx, el) {
 
 export function tick(ctx, el) {
   tickMeter(ctx, el);
+  const left = el.querySelector(".sleep .left");
+  if (left && ctx.music.sleepAt) left.textContent = sleepLeft(ctx);
 }

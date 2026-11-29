@@ -11,6 +11,7 @@ import { Store, SyncEngine } from "../../js/store.js";
 import { Timers } from "../../js/timers.js";
 import { esc } from "../../js/ui.js";
 import { renderCalm } from "./calm.js";
+import { isMorning, markShown, renderMorning, shownToday } from "./morning.js";
 import { PAPER, tickTask } from "./common.js";
 import { HOME, loadLayout, saveLayout } from "./layout.js";
 import { Music } from "./music.js";
@@ -88,6 +89,7 @@ const ctx = {
       if (!kind || page.watches.has(kind)) renderPage(index);
     });
     if (calm && kind !== "timers") renderCalm(ctx, $(".calm"));
+    if (morning && kind !== "timers") renderMorning(ctx, $(".morning"));
   },
 };
 
@@ -155,6 +157,7 @@ let calm = false;
 let lastActivity = Date.now();
 
 function goCalm() {
+  if (morning) return;
   calm = true;
   goHome();
   const el = $(".calm");
@@ -166,14 +169,37 @@ function wake() {
   calm = false;
   $(".calm").hidden = true;
   goHome();
+  maybeMorning();
+}
+
+// The morning view (morning.js): once a day, the first time the screen is
+// turned on or woken between 5am and noon. A tap goes home.
+let morning = false;
+
+function maybeMorning() {
+  if (morning || !cloud.signedIn || !isMorning() || shownToday()) return;
+  markShown();
+  morning = true;
+  calm = false;
+  $(".calm").hidden = true;
+  const el = $(".morning");
+  renderMorning(ctx, el);
+  el.hidden = false;
+}
+
+function endMorning() {
+  morning = false;
+  $(".morning").hidden = true;
+  goHome();
 }
 
 function activity(event) {
   lastActivity = Date.now();
-  if (!calm) return;
+  if (!calm && !morning) return;
   event.preventDefault();
   event.stopPropagation();
-  wake();
+  if (morning) endMorning();
+  else wake();
   // Swallow the click (or key) this touch would otherwise make.
   swallowClick = true;
   setTimeout(() => {
@@ -434,8 +460,10 @@ const ACTIONS = {
   "spotify-volume": (_, target) => ctx.music.control("volume", Number(target.dataset.value)),
   "spotify-play-on": (_, target) => ctx.music.control("play-on", target.dataset.device),
   "spotify-pick": () => ctx.music.control("pick"),
+  "spotify-playlist": (_, target) => ctx.music.control("playlist", target.dataset.uri),
   "spotify-pick-cancel": () => ctx.music.control("pick-cancel"),
   "news-send": (_, target) => sendStory(target.dataset.link),
+  "sleep-set": (_, target) => ctx.music.setSleep(Number(target.dataset.value) || null),
   "city-edit": () => {
     ctx.weather.editing = true;
     ctx.render("weather");
@@ -536,6 +564,7 @@ ctx.timers.listeners.push(() => {
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
+  maybeMorning();
   sync.syncNow();
   ctx.music.refresh();
   ctx.render();
@@ -544,9 +573,18 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("resize", fitStage);
 
 let lastMinute = null;
+// Timers stop while the screen is off, so a long gap between ticks means
+// it has just been switched back on (not every tablet says so).
+const ASLEEP_MS = 5 * 60 * 1000;
+let lastTick = Date.now();
 setInterval(() => {
+  if (Date.now() - lastTick > ASLEEP_MS) maybeMorning();
+  lastTick = Date.now();
   pages.forEach((page, index) => page.tick?.(ctx, pageElement(index)));
   if (calm) renderCalm(ctx, $(".calm"));
+  ctx.music.checkSleep();
+  // Left up past noon, the morning view gives way.
+  if (morning && !isMorning()) endMorning();
   const minute = Math.floor(Date.now() / 60000);
   if (minute !== lastMinute) {
     lastMinute = minute;
@@ -580,6 +618,7 @@ else if (pretend && !spotify.connected) await spotify.connect();
 const startPage = new URLSearchParams(location.search).get("page");
 go(Math.max(0, pages.findIndex((page) => page.name === startPage)), false);
 renderSignIn();
+maybeMorning();
 renderTimers();
 renderStatus();
 if (cloud.signedIn) sync.syncNow();

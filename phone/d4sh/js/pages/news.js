@@ -3,7 +3,7 @@
 // every morning at 7 (.github/scripts/news.mjs). Tapping a story sends it
 // to the phone app as a notification that opens the article.
 import { esc } from "../../../js/ui.js";
-import { pad, trail } from "../common.js";
+import { marketsHtml, pad, trail } from "../common.js";
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
@@ -41,6 +41,7 @@ export function render(ctx, el) {
   el.innerHTML = `
     ${trail(["news"])}
     ${data ? `<p class="summary muted">${esc(data.source ?? "")} · updated ${esc(updatedLabel(data.updated))} · tap a story to read it on your phone</p>` : ""}
+    ${marketsHtml(data?.markets)}
     ${sections.length
       ? `<div class="news scroll">${sections.map((section) => sectionHtml(ctx, section)).join("")}</div>`
       : `<p class="none big-none">${esc(error || (data ? "no news this morning" : "getting the news..."))}</p>`}`;
