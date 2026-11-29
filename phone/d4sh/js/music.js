@@ -6,6 +6,8 @@ import { SpotifyError } from "./spotify.js";
 const SONG_INTERVAL_MS = 5 * 1000;
 // How long "starting on ..." shows before giving up on the device.
 const START_WAIT_MS = 15 * 1000;
+// The device picker closes by itself if left open this long.
+const PICK_WAIT_MS = 30 * 1000;
 
 export class Music {
   constructor(spotify) {
@@ -15,6 +17,8 @@ export class Music {
     // When nothing's playing: where it could play, and the one just tapped.
     this.devices = [];
     this.starting = null;
+    // While choosing where to move what's playing: when the picker opened.
+    this.picking = null;
     this.timer = null;
     this.listeners = [];
   }
@@ -38,14 +42,17 @@ export class Music {
       this.changed();
       return;
     }
-    const state = () => JSON.stringify([this.song?.id, this.song?.playing, this.song?.device, this.song?.volume, this.error, this.devices, this.starting?.name]);
+    const state = () => JSON.stringify([this.song?.id, this.song?.playing, this.song?.device, this.song?.volume, this.error, this.devices, this.starting?.name, Boolean(this.picking)]);
     const before = state();
     try {
       this.song = await this.spotify.current();
       this.error = "";
-      if (this.song || (this.starting && Date.now() - this.starting.at > START_WAIT_MS)) this.starting = null;
-      // Nothing playing: list the devices it could start on.
-      this.devices = this.song ? [] : await this.spotify.devices();
+      const now = Date.now();
+      // Done once it's playing on the chosen device (or given up on).
+      if (this.starting && ((this.song && this.song.device === this.starting.name) || now - this.starting.at > START_WAIT_MS)) this.starting = null;
+      if (this.picking && now - this.picking > PICK_WAIT_MS) this.picking = null;
+      // Nothing playing, or choosing where to move it: list the devices.
+      this.devices = !this.song || this.picking ? await this.spotify.devices() : [];
     } catch (error) {
       this.error = error instanceof SpotifyError ? error.message : "spotify unavailable";
     }
@@ -65,8 +72,14 @@ export class Music {
         await this.spotify.next();
       } else if (name === "previous") {
         await this.spotify.previous();
+      } else if (name === "pick") {
+        this.picking = Date.now();
+        this.devices = await this.spotify.devices();
+      } else if (name === "pick-cancel") {
+        this.picking = null;
       } else if (name === "play-on") {
         const device = this.devices.find((candidate) => candidate.id === value);
+        this.picking = null;
         this.starting = { name: device?.name ?? "that device", at: Date.now() };
         this.changed();
         await this.spotify.playOn(value);
@@ -78,6 +91,7 @@ export class Music {
     } catch (error) {
       this.error = error instanceof SpotifyError ? error.message : "spotify unavailable";
       this.starting = null;
+      this.picking = null;
     }
     this.changed();
     // A device that's just been woken takes a moment to report back.

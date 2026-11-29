@@ -256,6 +256,14 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
 .music .controls { display: flex; gap: 10px; margin-top: 12px; }
 .music .controls button { flex: 1; min-height: 60px; padding: 8px 4px; font-size: 18px; font-weight: 700; white-space: nowrap; }
 .music .play-on { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+.music .play-on.picker { margin-top: 12px; }
+.music .play-on .cancel { flex: none; color: var(--muted); }
+.music .play-on .none { flex: 1; align-self: center; color: var(--muted); font-size: 14px; }
+.music .device-row { display: flex; align-items: baseline; gap: 12px; min-width: 0; margin-top: 4px; }
+.music .device-row .device { margin-top: 0; min-width: 0; }
+/* A small link, with a finger-sized area around it. */
+.music .switch { flex: none; font-size: 13px; padding: 10px 12px; margin: -10px -12px; }
+.music.big .switch { font-size: 15px; }
 .music .play-on button { flex: 1 1 auto; min-height: 56px; max-width: 100%; padding: 8px 14px; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music.big .play-on button { min-height: 72px; font-size: 20px; }
 .music .empty { margin: auto; text-align: center; color: var(--muted); }
