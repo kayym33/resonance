@@ -23,7 +23,12 @@ and hidden tabs (**settings**); home can't be hidden.
   3 UK) with their one-line summaries, and a markets row. Tap a story to
   send it to the phone as a notification that opens the article.
 - **to-do**, **habits**, **calendar**, **cookbook** (with a cooking mode and
-  big timers), **settings**.
+  big timers), **settings** (tab order, the theme, when to go calm, the
+  weather city).
+
+**Themes** (settings, per tablet): terminal (t1ld3's own look, the default),
+CRT, paper, soft, bold and cute & pink. Each sets its own colours for day
+and night, type and shapes.
 
 After a while untouched it goes **calm**: just the time and three quiet
 lines. The first time it's turned on or woken between 5am and noon, a
@@ -86,6 +91,15 @@ reload.
   on waking from calm, or after a gap of more than 5 minutes between the
   1-second ticks, since not every tablet reports the screen coming on.
   `d4sh.morning` in localStorage remembers the day it was shown.
+- **Themes** are `:root[data-style="<id>"]` blocks at the end of
+  `d4sh.css` (ids in `STYLES` in `js/layout.js`; terminal has no
+  `data-style`). Each sets the colour variables for day and, with
+  `[data-theme="night"]`, night, then its own type and shapes. Canvases (the
+  album art, calm's stars) read the colours from CSS (`themeColors()` in
+  `common.js`); `--speck` gives a theme its own accent for them (and
+  `!important` on `--accent` beats the preset `applyAccent` sets inline),
+  and `--star-marks` its own starfield marks. Avoid `:is()`/`:where()` and
+  newer CSS: Fully Kiosk uses the system WebView, which can lag behind Silk.
 - New files must go in `SHELL` in `../sw.js`, or d4sh breaks offline.
 
 ## Testing locally

@@ -7,6 +7,16 @@ export const HOME = "home";
 // [seconds, label]; 0 never goes calm.
 export const CALM_CHOICES = [[30, "30s"], [60, "1 min"], [300, "5 min"], [0, "never"]];
 const DEFAULT_CALM = 60;
+// [id, label]: the look (d4sh.css, :root[data-style]). terminal is t1ld3's own.
+export const STYLES = [
+  ["terminal", "terminal"],
+  ["crt", "CRT"],
+  ["paper", "paper"],
+  ["soft", "soft"],
+  ["bold", "bold"],
+  ["cute", "cute & pink"],
+];
+export const DEFAULT_STYLE = "terminal";
 
 // names: every page's name, in the default order.
 export function loadLayout(names) {
@@ -22,7 +32,8 @@ export function loadLayout(names) {
   for (const name of names) if (!order.includes(name)) order.push(name);
   const hidden = (Array.isArray(saved.hidden) ? saved.hidden : []).filter((name) => known.has(name) && name !== HOME);
   const calm = CALM_CHOICES.some(([seconds]) => seconds === saved.calm) ? saved.calm : DEFAULT_CALM;
-  return { order: [...new Set(order)], hidden, calm };
+  const style = STYLES.some(([id]) => id === saved.style) ? saved.style : DEFAULT_STYLE;
+  return { order: [...new Set(order)], hidden, calm, style };
 }
 
 export function saveLayout(layout) {

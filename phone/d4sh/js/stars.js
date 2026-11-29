@@ -2,8 +2,6 @@
 // faint ASCII marks scattered over the screen, a quarter of them specks of
 // the accent colour, with 2% re-rolled every 200ms so it gently twinkles.
 // Drawn on a canvas, so a twinkle only redraws the cells that change.
-import { speckColors } from "../../js/accent.js";
-
 const MARKS = ".,`'-:;~+*";
 const DENSITY = 0.2;
 const TWINKLE_MS = 200;
@@ -35,7 +33,8 @@ export class Stars {
     this.rows = Math.ceil(STAGE[1] / CELL[1]);
   }
 
-  start(accentName, night) {
+  // specks: the accent colours to sprinkle in (common.js specksFor).
+  start(specks) {
     this.stop();
     const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1));
     this.canvas.width = STAGE[0] * ratio;
@@ -46,7 +45,10 @@ export class Stars {
     this.draw.textAlign = "center";
     this.draw.textBaseline = "middle";
     this.greys = greys();
-    this.specks = speckColors(accentName, night);
+    this.specks = specks;
+    // A theme can bring its own marks (--star-marks, e.g. cute's hearts).
+    const own = getComputedStyle(document.documentElement).getPropertyValue("--star-marks").trim().replace(/^["']|["']$/g, "");
+    this.marks = own || MARKS;
     for (let row = 0; row < this.rows; row += 1) {
       for (let column = 0; column < this.columns; column += 1) this.reroll(column, row);
     }
@@ -64,7 +66,8 @@ export class Stars {
     if (Math.random() >= DENSITY) return;
     const pool = Math.random() < SPECK_SHARE ? this.specks : this.greys;
     this.draw.fillStyle = pool[Math.floor(Math.random() * pool.length)];
-    this.draw.fillText(MARKS[Math.floor(Math.random() * MARKS.length)], (column + 0.5) * width, (row + 0.5) * height);
+    const marks = [...this.marks];
+    this.draw.fillText(marks[Math.floor(Math.random() * marks.length)], (column + 0.5) * width, (row + 0.5) * height);
   }
 
   twinkle() {
