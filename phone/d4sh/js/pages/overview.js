@@ -50,21 +50,40 @@ export function musicHtml(ctx, { cells, big = false } = {}) {
         ${buttons ? `<div class="play-on">${buttons}</div>` : ""}
       </div>`;
   }
+  const { picking, starting } = ctx.music;
+  const where = starting ? `moving to ${starting.name}...` : song.device ? `on ${song.device}` : "";
+  const canSwitch = !error && !starting && !picking;
   return `
     <canvas class="art" aria-hidden="true"></canvas>
     <div class="info">
       <span class="label">${song.playing ? "now playing" : "paused"}</span>
       <div class="title">${esc(song.title)}</div>
       <div class="artist">${esc(song.artist)}</div>
-      <div class="device ${error ? "error" : ""}">${esc(error || (song.device ? `on ${song.device}` : ""))}</div>
+      <div class="device-row">
+        <div class="device ${error ? "error" : ""}">${esc(error || where)}</div>
+        ${canSwitch ? `<button type="button" class="link switch" data-action="spotify-pick">switch</button>` : ""}
+      </div>
       <div class="meter" data-cells="${cells}">${meterHtml(ctx.music.progress(), song.durationMs, cells)}</div>
       ${big ? volumeHtml(song) : ""}
+      ${picking ? pickerHtml(ctx.music.devices) : `
       <div class="controls">
         <button type="button" data-action="spotify-previous" aria-label="previous">|&lt;&lt;</button>
         <button type="button" data-action="spotify-toggle" aria-label="${song.playing ? "pause" : "play"}">${song.playing ? "||" : "&gt;"}</button>
         <button type="button" data-action="spotify-next" aria-label="next">&gt;&gt;|</button>
-      </div>
+      </div>`}
     </div>`;
+}
+
+// In place of the controls while choosing where to move the music:
+// every other device, and a way back.
+function pickerHtml(devices) {
+  const others = devices.filter((device) => !device.active);
+  const buttons = others.map((device) => `<button type="button" data-action="spotify-play-on" data-device="${esc(device.id)}">${esc(device.name)}</button>`).join("");
+  return `
+      <div class="play-on picker">
+        ${buttons || `<span class="none">no other devices on spotify right now</span>`}
+        <button type="button" class="cancel" data-action="spotify-pick-cancel">cancel</button>
+      </div>`;
 }
 
 // Ten cells; tapping one sets the volume to it.

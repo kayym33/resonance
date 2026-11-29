@@ -392,6 +392,8 @@ const ACTIONS = {
   "spotify-previous": () => ctx.music.control("previous"),
   "spotify-volume": (_, target) => ctx.music.control("volume", Number(target.dataset.value)),
   "spotify-play-on": (_, target) => ctx.music.control("play-on", target.dataset.device),
+  "spotify-pick": () => ctx.music.control("pick"),
+  "spotify-pick-cancel": () => ctx.music.control("pick-cancel"),
   "city-edit": () => {
     ctx.weather.editing = true;
     ctx.render("weather");
