@@ -140,3 +140,11 @@ export function marketsHtml(markets, className = "markets") {
     return `<li><span class="name">${esc(market.name)}</span><span class="price">${esc(CURRENCY[market.currency] ?? "")}${esc(price)}</span><span class="change ${up ? "up" : "down"}">${up ? "▲" : "▼"}${esc(Math.abs(market.change).toFixed(1))}%</span></li>`;
   }).join("")}</ul>`;
 }
+
+// A note on the wall: the synced setting "wall_note" ({text, at, from}),
+// sent from the phone app's today page or the desktop's `wall <note>`.
+export const WALL_NOTE = "wall_note";
+export function wallNote(ctx) {
+  const note = ctx.data.setting(WALL_NOTE);
+  return note && typeof note === "object" && String(note.text ?? "").trim() ? note : null;
+}

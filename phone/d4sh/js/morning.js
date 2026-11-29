@@ -5,7 +5,7 @@
 import { sortEvents } from "../../js/events.js";
 import { esc, longDate, today } from "../../js/ui.js";
 import { leftLine } from "./calm.js";
-import { marketsHtml } from "./common.js";
+import { marketsHtml, wallNote } from "./common.js";
 import { rainText } from "./weather.js";
 
 const SHOWN_KEY = "d4sh.morning";
@@ -62,6 +62,7 @@ export function renderMorning(ctx, el) {
       <div class="morning-date">${esc(longDate())}</div>
       ${weatherLines(ctx)}
       <div class="muted morning-left">${esc(leftLine(ctx))}</div>
+      ${wallNote(ctx) ? `<div class="note">✎ ${esc(wallNote(ctx).text)}</div>` : ""}
     </div>
     <div class="morning-side">
       <span class="label">today</span>

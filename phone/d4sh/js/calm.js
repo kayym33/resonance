@@ -3,7 +3,7 @@
 // or boxes. main.js decides when; this draws it.
 import { addDays, sortEvents } from "../../js/events.js";
 import { esc, today } from "../../js/ui.js";
-import { eventState, nowMinutes, openTasks, pad } from "./common.js";
+import { eventState, nowMinutes, openTasks, pad, wallNote } from "./common.js";
 import { habits } from "./pages/habits.js";
 
 function nextEvent(ctx) {
@@ -36,11 +36,13 @@ export function leftLine(ctx) {
 export function renderCalm(ctx, el) {
   const now = new Date();
   const song = ctx.music.song;
+  const note = wallNote(ctx);
   el.innerHTML = `
     <div class="calm-inner">
       <div class="calm-time">${pad(now.getHours())}<span class="colon">:</span>${pad(now.getMinutes())}</div>
       <div class="calm-day">${esc(dayLine(ctx, now))}</div>
       <div class="calm-lines">
+        ${note ? `<div class="note">✎ ${esc(note.text)}</div>` : ""}
         <div>${nextEvent(ctx)}</div>
         ${song?.playing ? `<div class="muted">♪ ${esc(song.title)}${song.artist ? ` — ${esc(song.artist)}` : ""}</div>` : ""}
         <div class="muted">${esc(leftLine(ctx))}</div>

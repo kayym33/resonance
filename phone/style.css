@@ -361,3 +361,7 @@ body.typing { padding-bottom: 16px; }
   main[data-enter] { animation: none; }
   nav, body, .tasks li.folding { transition: none; }
 }
+
+/* The note shown on d4sh (today page). */
+.wall-note { display: flex; align-items: baseline; gap: 14px; color: var(--ink); }
+.wall-note .button.small { margin-left: auto; }

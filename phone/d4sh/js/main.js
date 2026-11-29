@@ -12,7 +12,7 @@ import { Timers } from "../../js/timers.js";
 import { esc } from "../../js/ui.js";
 import { renderCalm } from "./calm.js";
 import { isMorning, markShown, renderMorning, shownToday } from "./morning.js";
-import { PAPER, tickTask } from "./common.js";
+import { PAPER, tickTask, WALL_NOTE, wallNote } from "./common.js";
 import { HOME, loadLayout, saveLayout } from "./layout.js";
 import { Music } from "./music.js";
 import * as calendar from "./pages/calendar.js";
@@ -90,6 +90,7 @@ const ctx = {
     });
     if (calm && kind !== "timers") renderCalm(ctx, $(".calm"));
     if (morning && kind !== "timers") renderMorning(ctx, $(".morning"));
+    if (!kind || kind === "setting") renderWallNote();
   },
 };
 
@@ -421,6 +422,18 @@ function renderTimers() {
       <strong>${esc(line.clock)}</strong> ${esc(line.label)} <span class="muted">x</span></button>`).join("");
 }
 
+// A note sent to the wall (common.js): a sticky note at the top of every
+// page until it's tapped away, which clears it everywhere.
+
+function renderWallNote() {
+  const note = wallNote(ctx);
+  const el = $(".wall-note");
+  el.hidden = !note;
+  el.innerHTML = note
+    ? `<span class="text">${esc(note.text)}</span><button type="button" data-action="wall-clear" aria-label="clear the note">×</button>`
+    : "";
+}
+
 // Sign-in, shared with the phone app
 
 function renderSignIn() {
@@ -464,6 +477,7 @@ const ACTIONS = {
   "spotify-pick-cancel": () => ctx.music.control("pick-cancel"),
   "news-send": (_, target) => sendStory(target.dataset.link),
   "sleep-set": (_, target) => ctx.music.setSleep(Number(target.dataset.value) || null),
+  "wall-clear": () => data.saveSetting(WALL_NOTE, null),
   "city-edit": () => {
     ctx.weather.editing = true;
     ctx.render("weather");
@@ -620,6 +634,7 @@ go(Math.max(0, pages.findIndex((page) => page.name === startPage)), false);
 renderSignIn();
 maybeMorning();
 renderTimers();
+renderWallNote();
 renderStatus();
 if (cloud.signedIn) sync.syncNow();
 refreshWeather();
