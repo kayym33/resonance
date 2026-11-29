@@ -149,9 +149,11 @@ function goHome() {
 }
 
 // The tab bar: every page on show by name, the current one lit.
+// Then a button to go calm straight away (besides the timeout in settings).
 function renderTabs() {
   $(".tabs").innerHTML = pages.map((page, index) => `
-    <button type="button" class="tab${index === current ? " on" : ""}" data-action="go" data-index="${index}"${index === current ? ' aria-current="page"' : ""}>${esc(page.name)}</button>`).join("");
+    <button type="button" class="tab${index === current ? " on" : ""}${page === settings ? " settings-tab" : ""}" data-action="go" data-index="${index}"${index === current ? ' aria-current="page"' : ""}>${esc(page.name)}</button>`).join("")
+    + `<button type="button" class="calm-button" data-action="calm-now" aria-label="go calm now">calm</button>`;
 }
 
 // Calm: after the chosen while untouched (never while a page is busy,
@@ -511,6 +513,7 @@ const ACTIONS = {
   "news-send": (_, target) => sendStory(target.dataset.link),
   "sleep-set": (_, target) => ctx.music.setSleep(Number(target.dataset.value) || null),
   "wall-clear": () => data.saveSetting(WALL_NOTE, null),
+  "calm-now": () => goCalm(),
   "city-edit": () => {
     ctx.weather.editing = true;
     ctx.render("weather");

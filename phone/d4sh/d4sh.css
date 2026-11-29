@@ -540,8 +540,9 @@ form.city input { flex: 1; }
   height: 3px;
   background: var(--accent);
 }
-.tabs .tab:last-child { flex: 0.8; color: var(--faint); }
-.tabs .tab:last-child.on { color: var(--accent-text); }
+.tabs .tab.settings-tab { flex: 0.8; color: var(--faint); }
+.tabs .tab.settings-tab.on { color: var(--accent-text); }
+.tabs .calm-button { flex: none; align-self: center; min-height: 0; height: 34px; margin-left: 8px; padding: 0 14px; border: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
 
 .status { bottom: auto; top: 4px; }
 
