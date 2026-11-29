@@ -255,6 +255,9 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
 .music .meter b { color: var(--accent); font-weight: 400; }
 .music .controls { display: flex; gap: 10px; margin-top: 12px; }
 .music .controls button { flex: 1; min-height: 60px; padding: 8px 4px; font-size: 18px; font-weight: 700; white-space: nowrap; }
+.music .play-on { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+.music .play-on button { flex: 1 1 auto; min-height: 56px; max-width: 100%; padding: 8px 14px; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music.big .play-on button { min-height: 72px; font-size: 20px; }
 .music .empty { margin: auto; text-align: center; color: var(--muted); }
 .music .empty pre { font: inherit; margin: 0 auto 12px; color: var(--faint); display: table; text-align: left; }
 .music .empty p { margin: 6px 0 14px; }

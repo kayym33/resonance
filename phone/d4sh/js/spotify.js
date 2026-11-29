@@ -168,13 +168,12 @@ export class Spotify {
     return this.token.access_token;
   }
 
-  async api(method, path) {
+  async api(method, path, body) {
     let response;
     try {
-      response = await fetch(`${API_URL}${path}`, {
-        method,
-        headers: { Authorization: `Bearer ${await this.accessToken()}` },
-      });
+      const headers = { Authorization: `Bearer ${await this.accessToken()}` };
+      if (body) headers["Content-Type"] = "application/json";
+      response = await fetch(`${API_URL}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
     } catch (error) {
       if (error instanceof SpotifyError) throw error;
       throw new SpotifyError("can't reach spotify");
@@ -220,4 +219,16 @@ export class Spotify {
   next() { return this.api("POST", "/me/player/next"); }
   previous() { return this.api("POST", "/me/player/previous"); }
   volume(percent) { return this.api("PUT", `/me/player/volume?volume_percent=${Math.round(percent)}`); }
+
+  // Speakers, computers and phones Spotify can play on right now (an Echo
+  // shows up while it's online; a laptop or phone only while its Spotify
+  // app is open). Restricted ones can't be controlled, so they're left out.
+  async devices() {
+    const data = await this.api("GET", "/me/player/devices");
+    return (data?.devices ?? []).filter((device) => device.id && !device.is_restricted).map((device) => ({ id: device.id, name: device.name, type: device.type }));
+  }
+
+  // Moves playback to a device and starts it: Spotify carries on with
+  // whatever was last playing.
+  playOn(deviceId) { return this.api("PUT", "/me/player", { device_ids: [deviceId], play: true }); }
 }

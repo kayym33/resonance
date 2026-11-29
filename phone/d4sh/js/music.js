@@ -4,12 +4,17 @@
 import { SpotifyError } from "./spotify.js";
 
 const SONG_INTERVAL_MS = 5 * 1000;
+// How long "starting on ..." shows before giving up on the device.
+const START_WAIT_MS = 15 * 1000;
 
 export class Music {
   constructor(spotify) {
     this.spotify = spotify;
     this.song = null;
     this.error = "";
+    // When nothing's playing: where it could play, and the one just tapped.
+    this.devices = [];
+    this.starting = null;
     this.timer = null;
     this.listeners = [];
   }
@@ -33,14 +38,18 @@ export class Music {
       this.changed();
       return;
     }
-    const before = JSON.stringify([this.song?.id, this.song?.playing, this.song?.device, this.song?.volume, this.error]);
+    const state = () => JSON.stringify([this.song?.id, this.song?.playing, this.song?.device, this.song?.volume, this.error, this.devices, this.starting?.name]);
+    const before = state();
     try {
       this.song = await this.spotify.current();
       this.error = "";
+      if (this.song || (this.starting && Date.now() - this.starting.at > START_WAIT_MS)) this.starting = null;
+      // Nothing playing: list the devices it could start on.
+      this.devices = this.song ? [] : await this.spotify.devices();
     } catch (error) {
       this.error = error instanceof SpotifyError ? error.message : "spotify unavailable";
     }
-    const after = JSON.stringify([this.song?.id, this.song?.playing, this.song?.device, this.song?.volume, this.error]);
+    const after = state();
     if (before !== after) this.changed();
     if (document.visibilityState === "visible") this.timer = setTimeout(() => this.refresh(), SONG_INTERVAL_MS);
   }
@@ -56,6 +65,11 @@ export class Music {
         await this.spotify.next();
       } else if (name === "previous") {
         await this.spotify.previous();
+      } else if (name === "play-on") {
+        const device = this.devices.find((candidate) => candidate.id === value);
+        this.starting = { name: device?.name ?? "that device", at: Date.now() };
+        this.changed();
+        await this.spotify.playOn(value);
       } else if (name === "volume") {
         await this.spotify.volume(value);
         if (this.song) this.song = { ...this.song, volume: value };
@@ -63,8 +77,10 @@ export class Music {
       this.error = "";
     } catch (error) {
       this.error = error instanceof SpotifyError ? error.message : "spotify unavailable";
+      this.starting = null;
     }
     this.changed();
-    setTimeout(() => this.refresh(), 600);
+    // A device that's just been woken takes a moment to report back.
+    setTimeout(() => this.refresh(), name === "play-on" ? 1500 : 600);
   }
 }
