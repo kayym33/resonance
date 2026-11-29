@@ -4,7 +4,7 @@
 // Left alone for a while it goes calm (calm.js); a tap wakes it to home.
 // It shares the phone app's sign-in and synced records (same site, same
 // localStorage), so signing in on either signs in both.
-import { applyAccent, SPECK_SHARE, speckColors } from "../../js/accent.js";
+import { applyAccent, SPECK_SHARE } from "../../js/accent.js";
 import { Cloud } from "../../js/cloud.js";
 import { Data } from "../../js/data.js";
 import { Store, SyncEngine } from "../../js/store.js";
@@ -14,7 +14,7 @@ import { renderCalm } from "./calm.js";
 import { isMorning, markShown, renderMorning, shownToday } from "./morning.js";
 import { Stars } from "./stars.js";
 import { fetchTrains, notSetUp, setTrainsReady, trainTime } from "./trains.js";
-import { PAPER, tickTask, WALL_NOTE, wallNote } from "./common.js";
+import { specksFor, themeColors, tickTask, WALL_NOTE, wallNote } from "./common.js";
 import { HOME, loadLayout, saveLayout } from "./layout.js";
 import { Music } from "./music.js";
 import * as calendar from "./pages/calendar.js";
@@ -80,8 +80,10 @@ const ctx = {
   },
   layout: loadLayout(ALL_PAGES.map((page) => page.name)),
   setLayout(layout) {
+    const restyle = layout.style !== ctx.layout.style;
     ctx.layout = layout;
     saveLayout(layout);
+    if (restyle) applyStyle();
     const name = pages[current]?.name;
     buildTrack();
     go(Math.max(0, pages.findIndex((page) => page.name === name)), false);
@@ -171,7 +173,7 @@ function goCalm() {
   goHome();
   renderCalm(ctx, $(".calm-body"));
   $(".calm").hidden = false;
-  stars.start(data.setting("accent"), ctx.night);
+  stars.start(specksFor(ctx));
 }
 
 function wake() {
@@ -305,11 +307,23 @@ function applyTheme(force = false) {
   if (!force && night === ctx.night) return;
   ctx.night = night;
   root.dataset.theme = night ? "night" : "day";
-  $('meta[name="theme-color"]').content = PAPER[night ? "night" : "day"].background;
+  $('meta[name="theme-color"]').content = themeColors(ctx).background;
   applyAccent(data.setting("accent"), night);
   fillNoise();
   // The album art is drawn in the theme's colours.
   ctx.render("music");
+}
+
+// The look (layout.js STYLES, d4sh.css): terminal is the default and has no
+// data-style. The noise, the art and calm's stars are redrawn in its colours.
+function applyStyle() {
+  const style = ctx.layout.style;
+  if (style && style !== "terminal") root.dataset.style = style;
+  else delete root.dataset.style;
+  $('meta[name="theme-color"]').content = themeColors(ctx).background;
+  fillNoise();
+  ctx.render();
+  if (calm) stars.start(specksFor(ctx));
 }
 
 // Two rows of faint marks across the top that slowly drift.
@@ -324,13 +338,13 @@ function noiseGlyph(specks) {
 }
 
 function fillNoise() {
-  const specks = speckColors(data.setting("accent"), ctx.night);
+  const specks = specksFor(ctx);
   noiseCells = Array.from({ length: 2 }, () => Array.from({ length: NOISE_COLUMNS }, () => noiseGlyph(specks)));
   drawNoise();
 }
 
 function driftNoise() {
-  const specks = speckColors(data.setting("accent"), ctx.night);
+  const specks = specksFor(ctx);
   for (const row of noiseCells) {
     for (let count = 0; count < 4; count += 1) row[Math.floor(Math.random() * row.length)] = noiseGlyph(specks);
   }
@@ -573,6 +587,12 @@ const FORMS = {
   },
 };
 
+// Dropdowns: data-change names the action, like data-action on buttons.
+document.addEventListener("change", (event) => {
+  const target = event.target.closest?.("[data-change]");
+  if (target) ACTIONS[target.dataset.change]?.(ctx, target);
+});
+
 document.addEventListener("click", (event) => {
   const target = event.target.closest("[data-action]");
   if (target && !target.disabled) ACTIONS[target.dataset.action]?.(ctx, target);
@@ -661,6 +681,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").c
 
 buildTrack();
 fitStage();
+applyStyle();
 applyTheme(true);
 const spotifyProblem = await spotify.finishConnect();
 if (spotifyProblem) ctx.music.error = spotifyProblem;

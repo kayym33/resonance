@@ -684,3 +684,231 @@ form.city input { flex: 1; }
 .stats li strong { color: var(--ink); font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stats li span { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stats li.muted::before { content: none; }
+
+/* The theme dropdown (settings). */
+.theme-select { display: block; width: 100%; min-height: 44px; margin-bottom: 4px; padding: 8px 10px; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--rule); border-radius: 0; }
+
+/* ---- Themes (layout.js STYLES, set as :root[data-style]). Terminal, the
+   default, is everything above. Each theme sets its day and night colours,
+   then its type and shapes. Avoid :is()/:where(): the tablet's browser
+   engine may be older than Silk's. --speck makes canvases use the theme's
+   own accent; !important beats the accent preset main.js sets inline. */
+
+/* CRT: a green-phosphor monitor. Glow, scanlines, capitals; always dark. */
+:root[data-style="crt"],
+:root[data-style="crt"][data-theme="night"] {
+  --background: #050A05;
+  --ink: #8CFF7A;
+  --ink-soft: #6AE65C;
+  --muted: #3FA33A;
+  --faint: #1E4D1C;
+  --rule: #1A3F18;
+  --hover: #0F230E;
+  --field: #081208;
+  --warning: #FFD166;
+  --cancelled: #FF5F56;
+  --speck: #C8FF9E;
+  --accent: #C8FF9E !important;
+  --accent-text: #C8FF9E !important;
+  --accent-bar: #C8FF9E !important;
+  color-scheme: dark;
+}
+:root[data-style="crt"] body { text-shadow: 0 0 6px rgba(140, 255, 122, 0.45); }
+:root[data-style="crt"] .stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgba(0, 0, 0, 0.22) 2px, rgba(0, 0, 0, 0.22) 3px);
+}
+:root[data-style="crt"] button,
+:root[data-style="crt"] .chip { border-color: var(--muted); }
+:root[data-style="crt"] .top,
+:root[data-style="crt"] .trail { border-color: var(--muted); }
+:root[data-style="crt"] .tabs { border-top-color: var(--muted); }
+:root[data-style="crt"] .label,
+:root[data-style="crt"] .trail,
+:root[data-style="crt"] .tabs .tab,
+:root[data-style="crt"] .calm-day { text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* Paper: newspaper or e-ink. Warm paper, serif headings, hairlines, no boxes. */
+:root[data-style="paper"] {
+  --background: #F3EEE3;
+  --ink: #23201B;
+  --ink-soft: #3D3831;
+  --muted: #7C7366;
+  --faint: #BAB1A1;
+  --rule: #D9D0BF;
+  --hover: #E9E2D4;
+  --field: #FBF8F1;
+  --serif: "Noto Serif", Georgia, "Droid Serif", "Times New Roman", serif;
+}
+:root[data-style="paper"][data-theme="night"] {
+  --background: #1F1C18;
+  --ink: #EEE7D9;
+  --ink-soft: #D2CAB9;
+  --muted: #9B9280;
+  --faint: #4A443A;
+  --rule: #39342D;
+  --hover: #2A2621;
+  --field: #191714;
+  color-scheme: dark;
+}
+:root[data-style="paper"] .time,
+:root[data-style="paper"] .calm-time,
+:root[data-style="paper"] .music .title,
+:root[data-style="paper"] .weather .temp,
+:root[data-style="paper"] .weather-now .temp,
+:root[data-style="paper"] .morning h1,
+:root[data-style="paper"] .news-section strong,
+:root[data-style="paper"] .stats li strong,
+:root[data-style="paper"] .trail { font-family: var(--serif); }
+:root[data-style="paper"] .time,
+:root[data-style="paper"] .calm-time { font-weight: 400; letter-spacing: -0.02em; }
+:root[data-style="paper"] button { border-color: transparent; border-bottom-color: var(--rule); }
+:root[data-style="paper"] button.link,
+:root[data-style="paper"] .tabs .tab,
+:root[data-style="paper"] .wall-note button { border: 0; }
+:root[data-style="paper"] .chip.on { background: none; color: var(--ink); border-bottom: 2px solid var(--ink); }
+:root[data-style="paper"] .top,
+:root[data-style="paper"] .trail { border-bottom-color: var(--rule); }
+:root[data-style="paper"] .tabs { border-top-color: var(--rule); }
+:root[data-style="paper"] .label { font-style: italic; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 14px; font-family: var(--serif); }
+
+/* Soft: friendly and modern. Sans-serif, rounded, filled buttons. */
+:root[data-style="soft"] {
+  --background: #F4F2F7;
+  --ink: #2B2935;
+  --ink-soft: #46434F;
+  --muted: #85828F;
+  --faint: #C4C1CC;
+  --rule: #E2DFE8;
+  --hover: #E6E3EC;
+  --field: #FFFFFF;
+  --sans: system-ui, Roboto, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+:root[data-style="soft"][data-theme="night"] {
+  --background: #1C1B21;
+  --ink: #ECEAF2;
+  --ink-soft: #CFCCD8;
+  --muted: #8E8B98;
+  --faint: #45434D;
+  --rule: #302E36;
+  --hover: #2A2830;
+  --field: #24222A;
+  color-scheme: dark;
+}
+:root[data-style="soft"] body { font-family: var(--sans); }
+:root[data-style="soft"] button,
+:root[data-style="soft"] input,
+:root[data-style="soft"] .theme-select { border-radius: 14px; border-color: var(--rule); }
+:root[data-style="soft"] .music .controls button,
+:root[data-style="soft"] .music .play-on button,
+:root[data-style="soft"] .cook-buttons button,
+:root[data-style="soft"] .chip,
+:root[data-style="soft"] button.solid { background: var(--hover); border-color: transparent; color: var(--ink); }
+:root[data-style="soft"] .chip { border-radius: 999px; }
+:root[data-style="soft"] .chip.on { background: var(--accent); color: #FFFFFF; }
+:root[data-style="soft"] .top,
+:root[data-style="soft"] .trail { border-bottom-color: var(--rule); }
+:root[data-style="soft"] .tabs { border-top-color: var(--rule); }
+:root[data-style="soft"] .tabs .tab.on::before { border-radius: 3px; }
+:root[data-style="soft"] .label { text-transform: none; letter-spacing: 0; font-size: 13px; }
+:root[data-style="soft"] .wall-note,
+:root[data-style="soft"] .calm-body .calm-inner { border-radius: 18px; }
+
+/* Bold: brutalist. Thick black lines, heavy type, blocks of accent. */
+:root[data-style="bold"] {
+  --background: #FFFFFF;
+  --ink: #000000;
+  --ink-soft: #111111;
+  --muted: #444444;
+  --faint: #9A9A9A;
+  --rule: #000000;
+  --hover: #EEEEEE;
+  --field: #FFFFFF;
+}
+:root[data-style="bold"][data-theme="night"] {
+  --background: #000000;
+  --ink: #FFFFFF;
+  --ink-soft: #F0F0F0;
+  --muted: #BBBBBB;
+  --faint: #555555;
+  --rule: #FFFFFF;
+  --hover: #222222;
+  --field: #0A0A0A;
+  color-scheme: dark;
+}
+:root[data-style="bold"] body { font-weight: 600; }
+:root[data-style="bold"] button,
+:root[data-style="bold"] input,
+:root[data-style="bold"] .theme-select { border-width: 3px; border-color: var(--ink); }
+:root[data-style="bold"] button.link,
+:root[data-style="bold"] .tabs .tab,
+:root[data-style="bold"] .wall-note button { border: 0; }
+:root[data-style="bold"] .top { border-bottom-width: 4px; }
+:root[data-style="bold"] .trail { border-bottom-width: 3px; }
+:root[data-style="bold"] .tabs { border-top-width: 4px; }
+:root[data-style="bold"] .bottom li { border-bottom-width: 2px; }
+:root[data-style="bold"] .time,
+:root[data-style="bold"] .calm-time,
+:root[data-style="bold"] .music .title { font-weight: 900; }
+:root[data-style="bold"] .label { display: inline-block; padding: 1px 6px; background: var(--ink); color: var(--background); }
+:root[data-style="bold"] .chip.on { background: var(--accent); border-color: var(--ink); color: #000000; }
+:root[data-style="bold"] .tabs .tab.on { background: var(--accent); color: #000000; }
+:root[data-style="bold"] .tabs .tab.on::before { display: none; }
+
+/* Cute & pink: pink everything, round and soft, hearts in the stars. */
+:root[data-style="cute"] {
+  --background: #FFF0F6;
+  --ink: #5B2440;
+  --ink-soft: #7A3A5A;
+  --muted: #B06A8C;
+  --faint: #F2B5CF;
+  --rule: #F6CADD;
+  --hover: #FFDDEB;
+  --field: #FFFFFF;
+  --cancelled: #D62828;
+  --speck: #FF7FB5;
+  --star-marks: "·.*+˚♡";
+  --accent: #FF5FA2 !important;
+  --accent-text: #E23D84 !important;
+  --accent-bar: #FF5FA2 !important;
+  --sans: system-ui, Roboto, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+:root[data-style="cute"][data-theme="night"] {
+  --background: #2A1622;
+  --ink: #FFE1EE;
+  --ink-soft: #F5C4DA;
+  --muted: #C98AA8;
+  --faint: #5E3349;
+  --rule: #4A2A3B;
+  --hover: #3A2030;
+  --field: #33192A;
+  --cancelled: #FF6B6B;
+  --speck: #FF9DCB;
+  --accent: #FF8CC0 !important;
+  --accent-text: #FF9DCB !important;
+  --accent-bar: #FF8CC0 !important;
+  color-scheme: dark;
+}
+:root[data-style="cute"] body { font-family: var(--sans); }
+:root[data-style="cute"] button,
+:root[data-style="cute"] input,
+:root[data-style="cute"] .theme-select { border-radius: 18px; border-width: 2px; border-color: var(--rule); }
+:root[data-style="cute"] button.link,
+:root[data-style="cute"] .tabs .tab,
+:root[data-style="cute"] .wall-note button { border: 0; }
+:root[data-style="cute"] .volume .cell { border-radius: 0; }
+:root[data-style="cute"] .chip { border-radius: 999px; }
+:root[data-style="cute"] .chip.on,
+:root[data-style="cute"] button.solid { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
+:root[data-style="cute"] .top,
+:root[data-style="cute"] .trail { border-bottom: 2px dotted var(--faint); }
+:root[data-style="cute"] .tabs { border-top: 2px dotted var(--faint); }
+:root[data-style="cute"] .tabs .tab.on::before { border-radius: 3px; }
+:root[data-style="cute"] .label { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--accent-text); }
+:root[data-style="cute"] .wall-note,
+:root[data-style="cute"] .calm-body .calm-inner { border-radius: 22px; }
+

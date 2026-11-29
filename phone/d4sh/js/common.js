@@ -5,6 +5,7 @@ import { minutesOf } from "../../js/events.js";
 import { esc } from "../../js/ui.js";
 import { drawArt, loadImage } from "./art.js";
 
+// The terminal theme's colours, the fallback when CSS can't be read.
 export const PAPER = {
   day: { background: "#E7E7DD", ink: "#111210", muted: "#6B6C63" },
   night: { background: "#121311", ink: "#E7E7DD", muted: "#8F9086" },
@@ -86,15 +87,18 @@ export async function paintArt(ctx, canvas, size) {
   const accentName = ctx.data.setting("accent");
   const accent = preset(accentName);
   const rows = 7;
-  const figure = accent.stripes
-    ? Array.from({ length: rows }, (_, row) => accent.stripes[Math.min(accent.stripes.length - 1, Math.floor((row * accent.stripes.length) / rows))])
-    : Array(rows).fill(accent.mark[ctx.night ? 1 : 0]);
+  const forced = cssVar("--speck");
+  const figure = forced ? Array(rows).fill(forced)
+    : accent.stripes
+      ? Array.from({ length: rows }, (_, row) => accent.stripes[Math.min(accent.stripes.length - 1, Math.floor((row * accent.stripes.length) / rows))])
+      : Array(rows).fill(accent.mark[ctx.night ? 1 : 0]);
+  const theme = themeColors(ctx);
   try {
     drawArt(canvas, image, {
       seed: song?.id ?? "nothing",
       size,
-      night: ctx.night,
-      colors: { ...PAPER[ctx.night ? "night" : "day"], specks: speckColors(accentName, ctx.night), figure },
+      night: theme.dark,
+      colors: { background: theme.background, ink: theme.ink, muted: theme.muted, specks: specksFor(ctx), figure },
     });
   } catch {
     // The image couldn't be read (no CORS): show it plain instead.
@@ -150,4 +154,28 @@ export const WALL_NOTE = "wall_note";
 export function wallNote(ctx) {
   const note = ctx.data.setting(WALL_NOTE);
   return note && typeof note === "object" && String(note.text ?? "").trim() ? note : null;
+}
+
+// The current theme's colours (d4sh.css), for things drawn on canvases.
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function isDark(hex) {
+  const value = parseInt(hex.replace("#", "").slice(0, 6), 16);
+  const [red, green, blue] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  return 0.299 * red + 0.587 * green + 0.114 * blue < 128;
+}
+
+export function themeColors(ctx) {
+  const fallback = PAPER[ctx.night ? "night" : "day"];
+  const background = cssVar("--background") || fallback.background;
+  return { background, ink: cssVar("--ink") || fallback.ink, muted: cssVar("--muted") || fallback.muted, dark: isDark(background) };
+}
+
+// Accent specks: a theme with its own colours (CRT, cute) sets --speck;
+// otherwise the accent preset's.
+export function specksFor(ctx) {
+  const forced = cssVar("--speck");
+  return forced ? [forced] : speckColors(ctx.data.setting("accent"), ctx.night);
 }
