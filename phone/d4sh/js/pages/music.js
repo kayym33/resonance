@@ -1,22 +1,99 @@
-// The music page: big art, the controls and the volume.
+// The music page: big art, the controls and the volume; and a stats view
+// with the most-played artists and tracks (Spotify's top items).
+import { esc } from "../../../js/ui.js";
 import { paintArt, trail } from "../common.js";
+import { SpotifyError } from "../spotify.js";
 import { musicHtml, sleepLeft, tickMeter } from "./overview.js";
 
 const ART_SIZE = 420;
+const RANGES = [["short_term", "4 weeks"], ["medium_term", "6 months"], ["long_term", "1 year"]];
+const TOP = 6;
+// Top items change slowly; reread a period after this long.
+const STATS_FRESH_MS = 60 * 60 * 1000;
 
 export const name = "music";
 export const watches = new Set(["music", "setting"]);
 
-export function render(ctx, el) {
-  el.innerHTML = `
-    ${trail(["music"])}
+// view: "player" or "stats"; stats: per range {artists, tracks, at} or {error}.
+const state = { view: "player", range: "short_term", stats: {}, loading: null };
+
+function playerHtml(ctx) {
+  return `
+    ${trail(["music"], `<button type="button" class="link" data-action="music-stats">stats ›</button>`)}
     <section class="tile music big">${musicHtml(ctx, { cells: 20, big: true })}</section>`;
+}
+
+function statsHtml(ctx) {
+  const chips = RANGES.map(([range, label]) => `
+    <button type="button" class="chip${range === state.range ? " on" : ""}" data-action="music-range" data-range="${range}">${esc(label)}</button>`).join("");
+  let body;
+  if (!ctx.spotify.connected) {
+    body = `<p class="none">connect spotify on the music page first</p>`;
+  } else if (!ctx.spotify.canSeeStats) {
+    body = `<p class="none"><button type="button" class="link" data-action="spotify-connect">reconnect spotify to see your stats</button></p>`;
+  } else {
+    const stats = state.stats[state.range];
+    if (!stats || state.loading === state.range) body = `<p class="none">getting your stats...</p>`;
+    else if (stats.error) body = `<p class="none error">${esc(stats.error)}</p>`;
+    else body = `
+      <div class="stats">
+        <section>
+          <span class="label">top artists</span>
+          <ol>${stats.artists.map((artist) => `<li><strong>${esc(artist)}</strong></li>`).join("") || `<li class="muted">nothing yet</li>`}</ol>
+        </section>
+        <section>
+          <span class="label">top tracks</span>
+          <ol>${stats.tracks.map((track) => `<li><strong>${esc(track.title)}</strong><span>${esc(track.artist)}</span></li>`).join("") || `<li class="muted">nothing yet</li>`}</ol>
+        </section>
+      </div>`;
+  }
+  return `
+    ${trail(["music", "music-player"], ["stats"])}
+    <div class="stats-ranges" data-noswipe>${chips}</div>
+    ${body}`;
+}
+
+export function render(ctx, el) {
+  el.innerHTML = state.view === "stats" ? statsHtml(ctx) : playerHtml(ctx);
   const canvas = el.querySelector("canvas.art");
   if (canvas) paintArt(ctx, canvas, ART_SIZE);
 }
 
 export function tick(ctx, el) {
+  if (state.view !== "player") return;
   tickMeter(ctx, el);
   const left = el.querySelector(".sleep .left");
   if (left && ctx.music.sleepAt) left.textContent = sleepLeft(ctx);
 }
+
+async function loadStats(ctx) {
+  const range = state.range;
+  const cached = state.stats[range];
+  if (!ctx.spotify.canSeeStats || (cached && !cached.error && Date.now() - cached.at < STATS_FRESH_MS)) return;
+  state.loading = range;
+  ctx.render("music");
+  try {
+    state.stats[range] = { ...(await ctx.spotify.top(range, TOP)), at: Date.now() };
+  } catch (error) {
+    state.stats[range] = { error: error instanceof SpotifyError ? error.message : "couldn't get your stats" };
+  }
+  if (state.loading === range) state.loading = null;
+  ctx.render("music");
+}
+
+export const actions = {
+  "music-stats"(ctx) {
+    state.view = "stats";
+    ctx.render("music");
+    loadStats(ctx);
+  },
+  "music-player"(ctx) {
+    state.view = "player";
+    ctx.render("music");
+  },
+  "music-range"(ctx, target) {
+    state.range = target.dataset.range;
+    ctx.render("music");
+    loadStats(ctx);
+  },
+};

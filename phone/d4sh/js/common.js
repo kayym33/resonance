@@ -11,13 +11,16 @@ export const PAPER = {
 };
 
 // "t1ld3 / music", with the accent on the 1. parts are [label, action?, data?].
+// parts: [label, action?, data?] each; a string last is extra HTML for the
+// right-hand end (e.g. a link to a page's other view).
 export function trail(...parts) {
+  const extra = typeof parts[parts.length - 1] === "string" ? parts.pop() : "";
   const crumbs = parts.map(([label, action, data = {}]) => {
     if (!action) return `<span>${esc(label)}</span>`;
     const attributes = Object.entries(data).map(([key, value]) => ` data-${key}="${esc(value)}"`).join("");
     return `<button type="button" class="crumb" data-action="${esc(action)}"${attributes}>${esc(label)}</button>`;
   });
-  return `<div class="trail"><span class="home">t<span class="one">1</span>ld3</span>${crumbs.map((crumb) => `<span class="slash">/</span>${crumb}`).join("")}</div>`;
+  return `<div class="trail"><span class="home">t<span class="one">1</span>ld3</span>${crumbs.map((crumb) => `<span class="slash">/</span>${crumb}`).join("")}${extra ? `<span class="trail-extra">${extra}</span>` : ""}</div>`;
 }
 
 export function pad(value) {
