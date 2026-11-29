@@ -86,6 +86,7 @@ BUILTINS: dict[str, str] = {
     "play": "play a song on Spotify",
     "todo": "add a to-do",
     "phone": "send a note to your phone",
+    "wall": "put a note on d4sh (wall clear removes it)",
     "cal": "open the calendar",
     "home": "back to the home page",
     "account": "sign in or manage your account",
@@ -115,7 +116,8 @@ class Suggestion:
     ``kind`` is "run" (start ``command`` with ``args``), "builtin" (app
     action named by ``args``), "page" (open the hub app named ``args``),
     "play" (Spotify search for ``args``), "todo" (add ``args`` as a task),
-    "phone" (push ``args`` to the phone app), "accent" (switch to the
+    "phone" (push ``args`` to the phone app), "wall" (put ``args`` on d4sh,
+    or clear it if empty), "accent" (switch to the
     preset named ``args``), "habits_done" (set the habits page's all-done
     message to ``args``, or reset it if empty) or "calc" (``args`` is the
     result).
@@ -334,6 +336,17 @@ def suggest(
                     args,
                 )
             ]
+        if word == "wall":
+            clear = args.lower() == "clear"
+            return [
+                Suggestion(
+                    "wall clear" if clear else f"wall {args}" if args else "wall",
+                    "take the note off d4sh" if clear else "put it on d4sh" if args else "type a note",
+                    text,
+                    "wall" if args else "none",
+                    "" if clear else args,
+                )
+            ]
         if word == "accent":
             return accent_suggestions(text, args)
         if word == "habits":
@@ -386,7 +399,7 @@ def suggest(
                         name,
                         description,
                         f"{name} ",
-                        "none" if name in ("play", "todo", "phone") else "builtin",
+                        "none" if name in ("play", "todo", "phone", "wall") else "builtin",
                         name,
                     ),
                 )

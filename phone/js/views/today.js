@@ -1,11 +1,14 @@
 // Today: the date, what's left, what's coming up and the first to-dos,
 // like the desktop's today briefing.
 import { addDays, dayLabel, eventSpan } from "../events.js";
-import { action, esc, heading, longDate, today } from "../ui.js";
+import { action, button, esc, heading, longDate, today } from "../ui.js";
 import { addTaskForm, EMPTY, taskRows } from "./todo.js";
 
 // To-dos shown here before "see all".
 const TODAY_TASKS = 6;
+// The note shown on d4sh, the wall dashboard (the desktop's `wall <note>`
+// sets it too): {text, at, from}.
+const WALL_NOTE = "wall_note";
 
 export function render(ctx) {
   const day = today();
@@ -42,6 +45,34 @@ export function render(ctx) {
       <ul class="tasks">${taskRows(left.slice(0, TODAY_TASKS))}</ul>
       ${left.length > TODAY_TASKS || tasks.length > left.length
         ? `<p><a href="#/todo" class="more">all to-dos -></a></p>`
-        : ""}`,
+        : ""}
+      ${heading("the wall")}
+      ${wallHtml(ctx)}`,
   };
 }
+
+function wallHtml(ctx) {
+  const note = ctx.data.setting(WALL_NOTE);
+  const text = note && typeof note === "object" ? String(note.text ?? "").trim() : "";
+  return `
+    ${text ? `<p class="wall-note">${esc(text)} ${button("clear", "wall-clear", {}, { small: true })}</p>` : `<p class="muted">nothing on the wall</p>`}
+    <form class="add" data-form="wall-note">
+      <input name="text" placeholder="+ a note for the wall" autocomplete="off" enterkeyhint="send" maxlength="140">
+    </form>`;
+}
+
+export const forms = {
+  "wall-note"(ctx, form) {
+    const text = form.elements.text.value.trim();
+    form.elements.text.value = "";
+    if (!text) return;
+    ctx.data.saveSetting(WALL_NOTE, { text, at: new Date().toISOString(), from: "phone" });
+    ctx.flash("on the wall");
+  },
+};
+
+export const actions = {
+  "wall-clear"(ctx) {
+    ctx.data.saveSetting(WALL_NOTE, null);
+  },
+};

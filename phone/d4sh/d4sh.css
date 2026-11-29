@@ -631,3 +631,26 @@ form.city input { flex: 1; }
 .markets .change.down { color: var(--muted); }
 .morning-markets { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; margin-top: 8px; }
 .morning-side .morning-markets li { padding: 0 0 0 10px; border-bottom: 0; font-size: inherit; }
+
+/* A note sent to the wall: a sticky note over the top of every page. */
+.wall-note {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 14px;
+  background: var(--accent);
+  color: var(--background);
+  font-size: 16px;
+  font-weight: 700;
+}
+.wall-note[hidden] { display: none; }
+.wall-note .text { min-width: 0; padding: 6px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall-note button { flex: none; min-height: 0; padding: 4px 14px; border: 0; background: none; color: inherit; font-size: 20px; font-weight: 700; }
+.calm-lines .note, .morning .note { color: var(--accent-text); }
+.morning .note { font-size: 18px; margin-top: 14px; }

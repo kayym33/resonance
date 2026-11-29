@@ -28,12 +28,16 @@ from .launcher import (
 )
 from .habits import DONE_MESSAGE_SETTING
 from .settings import save_setting
+from .store import now_iso
 from .todo import add_task
 from .usage import load_usage, record_use
 from .windows import add_rule, cancel_pending_after, outline_width
 
 if TYPE_CHECKING:
     from .app import ResonanceApp
+
+# The note d4sh shows (phone/d4sh/js/common.js reads the same key).
+WALL_NOTE_SETTING = "wall_note"
 
 STATUS_CLEAR_TIME: int = 6
 NAVIGATION_KEYS = {
@@ -298,6 +302,15 @@ class LauncherPanel(customtkinter.CTkFrame):
             self.app.hub.show_page("calendar" if suggestion.args == "cal" else "home")
         elif suggestion.args == "account" and self.app.hub is not None:
             self.app.open_account(self.app.hub)
+        elif suggestion.kind == "wall":
+            # A synced setting that d4sh shows as a sticky note (and the
+            # phone app's today page lists); empty clears it.
+            if suggestion.args:
+                save_setting(WALL_NOTE_SETTING, {"text": suggestion.args, "at": now_iso(), "from": "desktop"})
+                self.show_status(f"on the wall: {suggestion.args}")
+            else:
+                save_setting(WALL_NOTE_SETTING, None)
+                self.show_status("took the note off the wall")
         elif suggestion.kind == "habits_done":
             # Synced; the habits page listens for settings.
             save_setting(DONE_MESSAGE_SETTING, suggestion.args or None)
