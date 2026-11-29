@@ -9,7 +9,10 @@
 
 // The desktop's app (resonance/constants.py); public by design.
 const CLIENT_ID = "27ad76d41d944e17b2a571fd559f0e32";
-const SCOPES = "user-read-currently-playing user-read-playback-state user-modify-playback-state";
+// The playlist scopes came later (quick-start playlists): tokens from
+// before them don't have them, so the music page offers to reconnect.
+const SCOPES = "user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative";
+const PLAYLIST_SCOPE = "playlist-read-private";
 const TOKEN_KEY = "d4sh.spotify";
 const PENDING_KEY = "d4sh.spotify-pending";
 const REFRESH_MARGIN_S = 60;
@@ -76,6 +79,11 @@ export class Spotify {
 
   get connected() {
     return this.token !== null;
+  }
+
+  // Whether this sign-in can list private playlists (see SCOPES).
+  get canSeePlaylists() {
+    return String(this.token?.scope ?? "").split(" ").includes(PLAYLIST_SCOPE);
   }
 
   // Off to Spotify's sign-in page; it comes back to this page with ?code=.
@@ -152,6 +160,8 @@ export class Spotify {
       // A refresh may or may not hand out a new refresh token.
       refresh_token: data.refresh_token || this.token?.refresh_token,
       expires_at: Date.now() / 1000 + Number(data.expires_in ?? 3600),
+      // What this sign-in allows (space-separated), to know what to offer.
+      scope: data.scope ?? this.token?.scope ?? "",
     };
     saveToken(this.token);
   }
@@ -236,4 +246,18 @@ export class Spotify {
   // Moves playback to a device and starts it: Spotify carries on with
   // whatever was last playing.
   playOn(deviceId) { return this.api("PUT", "/me/player", { device_ids: [deviceId], play: true }); }
+
+  // The user's playlists, in their library's order (what they've pinned
+  // or sorted to the top in Spotify comes first).
+  async playlists(limit = 20) {
+    const data = await this.api("GET", `/me/playlists?limit=${limit}`);
+    return (data?.items ?? []).filter((item) => item?.uri).map((item) => ({ uri: item.uri, name: item.name }));
+  }
+
+  // Plays a playlist (or album) from the start: on a device, or else on
+  // whatever's active.
+  playContext(uri, deviceId) {
+    const query = deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : "";
+    return this.api("PUT", `/me/player/play${query}`, { context_uri: uri });
+  }
 }

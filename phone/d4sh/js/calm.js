@@ -25,7 +25,7 @@ function dayLine(ctx, now) {
   return weather ? `${weekday} · ${weather.temperature}° and ${weather.description}` : weekday;
 }
 
-function leftLine(ctx) {
+export function leftLine(ctx) {
   const left = openTasks(ctx).length;
   const list = habits(ctx);
   const parts = [left ? `${left} thing${left === 1 ? "" : "s"} to do` : "nothing to do"];

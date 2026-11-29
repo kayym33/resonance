@@ -128,3 +128,15 @@ export function tickTask(ctx, id) {
     ctx.data.saveTask({ ...task, done: true });
   }, TICK_MS);
 }
+
+// The markets' last close and daily change, from news.json (news page and
+// the morning view).
+const CURRENCY = { USD: "$", GBP: "£", EUR: "€" };
+export function marketsHtml(markets, className = "markets") {
+  if (!markets?.length) return "";
+  return `<ul class="${className}">${markets.map((market) => {
+    const price = market.price.toLocaleString("en-GB", market.currency ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
+    const up = market.change >= 0;
+    return `<li><span class="name">${esc(market.name)}</span><span class="price">${esc(CURRENCY[market.currency] ?? "")}${esc(price)}</span><span class="change ${up ? "up" : "down"}">${up ? "▲" : "▼"}${esc(Math.abs(market.change).toFixed(1))}%</span></li>`;
+  }).join("")}</ul>`;
+}
