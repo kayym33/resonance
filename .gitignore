@@ -25,3 +25,6 @@ dist/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Written at deploy time (.github/scripts/news.mjs)
+phone/d4sh/news.json

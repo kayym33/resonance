@@ -1,7 +1,8 @@
 name: Deploy phone app
 
-# Publishes phone/ to GitHub Pages whenever it changes on main. Turn Pages
-# on once first: Settings -> Pages -> Source: GitHub Actions.
+# Publishes phone/ to GitHub Pages whenever it changes on main, and every
+# morning at 7 (UK time) so d4sh gets the day's news. Turn Pages on once
+# first: Settings -> Pages -> Source: GitHub Actions.
 on:
   push:
     branches:
@@ -11,6 +12,11 @@ on:
       - "resonance/recipes.py"
       - "supabase/functions/_shared/reminders.js"
       - ".github/workflows/phone.yml"
+      - ".github/scripts/news.mjs"
+  # GitHub's schedule is in UTC: 06:00 UTC is 7am in summer (BST), 07:00
+  # UTC is 7am in winter (GMT). The "when" job skips the other one.
+  schedule:
+    - cron: "0 6,7 * * *"
   workflow_dispatch:
 
 permissions:
@@ -23,7 +29,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  when:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$(TZ=Europe/London date +%H)" = "07" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
+    needs: when
+    if: needs.when.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +66,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      # This morning's headlines for d4sh's news page (never fails the deploy).
+      - run: node .github/scripts/news.mjs phone/d4sh/news.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: phone

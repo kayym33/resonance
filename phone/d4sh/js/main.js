@@ -18,6 +18,7 @@ import * as calendar from "./pages/calendar.js";
 import * as cookbook from "./pages/cookbook.js";
 import * as habits from "./pages/habits.js";
 import * as music from "./pages/music.js";
+import * as news from "./pages/news.js";
 import * as overview from "./pages/overview.js";
 import * as settings from "./pages/settings.js";
 import * as todo from "./pages/todo.js";
@@ -26,10 +27,12 @@ import { pretend, Spotify } from "./spotify.js";
 import { getWeather, searchCity } from "./weather.js";
 
 // Every page in its default order; settings always comes last.
-const ALL_PAGES = [overview, music, weatherPage, todo, habits, calendar, cookbook];
+const ALL_PAGES = [overview, music, weatherPage, news, todo, habits, calendar, cookbook];
 const STAGE = [1024, 600];
 const SYNC_INTERVAL_MS = 60 * 1000;
 const WEATHER_INTERVAL_MS = 15 * 60 * 1000;
+// The news changes once a morning; checking every half hour picks it up.
+const NEWS_INTERVAL_MS = 30 * 60 * 1000;
 // A swipe this far (stage pixels), or this fast (px/ms), turns the page.
 const SWIPE_DISTANCE = 120;
 const SWIPE_SPEED = 0.5;
@@ -53,6 +56,7 @@ const ctx = {
   timers: new Timers(cloud),
   night: false,
   weather: { data: null, error: "", editing: false },
+  news: { data: null, error: "" },
   place() {
     try {
       const saved = JSON.parse(localStorage.getItem(CITY_KEY));
@@ -316,6 +320,20 @@ async function refreshWeather() {
   applyTheme();
 }
 
+// News: written at deploy time each morning (see pages/news.js).
+
+async function refreshNews() {
+  try {
+    const response = await fetch("news.json", { cache: "no-store" });
+    if (!response.ok) throw new Error(String(response.status));
+    ctx.news = { data: await response.json(), error: "" };
+  } catch {
+    // Keep the last news shown; only say so if there's none.
+    if (!ctx.news.data) ctx.news.error = "no news yet: it arrives at 7am";
+  }
+  ctx.render("news");
+}
+
 // Cooking timers: a strip over the noise, and a beep when one ends.
 
 let audio = null;
@@ -522,6 +540,7 @@ setInterval(() => {
   if (document.visibilityState === "visible") sync.syncNow();
 }, SYNC_INTERVAL_MS);
 setInterval(refreshWeather, WEATHER_INTERVAL_MS);
+setInterval(refreshNews, NEWS_INTERVAL_MS);
 
 // The phone app's service worker covers this folder too, so it opens offline.
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(() => {});
@@ -541,4 +560,5 @@ renderTimers();
 renderStatus();
 if (cloud.signedIn) sync.syncNow();
 refreshWeather();
+refreshNews();
 ctx.music.refresh();
