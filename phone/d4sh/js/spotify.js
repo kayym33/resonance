@@ -225,7 +225,12 @@ export class Spotify {
   // app is open). Restricted ones can't be controlled, so they're left out.
   async devices() {
     const data = await this.api("GET", "/me/player/devices");
-    return (data?.devices ?? []).filter((device) => device.id && !device.is_restricted).map((device) => ({ id: device.id, name: device.name, type: device.type, active: Boolean(device.is_active) }));
+    // Spotify returns them in no fixed order, so sort by name, or the
+    // buttons swap places on every poll.
+    return (data?.devices ?? [])
+      .filter((device) => device.id && !device.is_restricted)
+      .map((device) => ({ id: device.id, name: device.name, type: device.type, active: Boolean(device.is_active) }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   }
 
   // Moves playback to a device and starts it: Spotify carries on with
