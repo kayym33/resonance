@@ -663,3 +663,19 @@ form.city input { flex: 1; }
 .trains .span { width: 11ch; flex: none; color: var(--muted); }
 .trains .span em { font-style: normal; color: var(--accent-text); }
 .trains li.cancelled, .trains li.cancelled .span { color: var(--cancelled); }
+
+/* Something extra at the right-hand end of a page's trail. */
+.trail-extra { margin-left: auto; padding-left: 16px; }
+.trail-extra .link { font-size: 15px; padding: 8px 0 8px 12px; margin: -8px 0; }
+
+/* Music stats: the period chips, then top artists and top tracks. */
+.stats-ranges { display: flex; gap: 8px; margin-bottom: 18px; flex: none; }
+.stats-ranges .chip { min-height: 44px; min-width: 96px; }
+.stats { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 44px; }
+.stats ol { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: top; }
+.stats li { counter-increment: top; display: grid; grid-template-columns: 2.2em minmax(0, 1fr); column-gap: 4px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.stats li::before { content: counter(top); grid-row: span 2; color: var(--muted); font-size: 22px; line-height: 1.1; }
+.stats li:first-child::before { color: var(--accent-text); }
+.stats li strong { color: var(--ink); font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats li span { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats li.muted::before { content: none; }
