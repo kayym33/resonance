@@ -483,7 +483,12 @@ function renderStatus() {
 // Taps and forms, by name. Pages add their own.
 
 const ACTIONS = {
-  go: (_, target) => go(Number(target.dataset.index)),
+  // Tapping the tab you're on takes that page back to its first view.
+  go: (_, target) => {
+    const index = Number(target.dataset.index);
+    if (index === current) pages[index].onTabAgain?.(ctx);
+    else go(index);
+  },
   "task-tick": (_, target) => tickTask(ctx, target.dataset.id),
   "timer-dismiss": (_, target) => ctx.timers.dismiss(target.dataset.id),
   "spotify-connect": () => spotify.connect().catch(() => {
