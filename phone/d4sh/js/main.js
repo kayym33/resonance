@@ -12,6 +12,7 @@ import { Timers } from "../../js/timers.js";
 import { esc } from "../../js/ui.js";
 import { renderCalm } from "./calm.js";
 import { isMorning, markShown, renderMorning, shownToday } from "./morning.js";
+import { Stars } from "./stars.js";
 import { fetchTrains, notSetUp, setTrainsReady, trainTime } from "./trains.js";
 import { PAPER, tickTask, WALL_NOTE, wallNote } from "./common.js";
 import { HOME, loadLayout, saveLayout } from "./layout.js";
@@ -91,7 +92,7 @@ const ctx = {
     pages.forEach((page, index) => {
       if (!kind || page.watches.has(kind)) renderPage(index);
     });
-    if (calm && kind !== "timers") renderCalm(ctx, $(".calm"));
+    if (calm && kind !== "timers") renderCalm(ctx, $(".calm-body"));
     if (morning && kind !== "timers") renderMorning(ctx, $(".morning"));
     if (!kind || kind === "setting") renderWallNote();
   },
@@ -160,17 +161,20 @@ function renderTabs() {
 let calm = false;
 let lastActivity = Date.now();
 
+const stars = new Stars($(".calm-stars"));
+
 function goCalm() {
   if (morning) return;
   calm = true;
   goHome();
-  const el = $(".calm");
-  renderCalm(ctx, el);
-  el.hidden = false;
+  renderCalm(ctx, $(".calm-body"));
+  $(".calm").hidden = false;
+  stars.start(data.setting("accent"), ctx.night);
 }
 
 function wake() {
   calm = false;
+  stars.stop();
   $(".calm").hidden = true;
   goHome();
   maybeMorning();
@@ -185,6 +189,7 @@ function maybeMorning() {
   markShown();
   morning = true;
   calm = false;
+  stars.stop();
   $(".calm").hidden = true;
   const el = $(".morning");
   renderMorning(ctx, el);
@@ -624,7 +629,7 @@ setInterval(() => {
   if (Date.now() - lastTick > ASLEEP_MS) maybeMorning();
   lastTick = Date.now();
   pages.forEach((page, index) => page.tick?.(ctx, pageElement(index)));
-  if (calm) renderCalm(ctx, $(".calm"));
+  if (calm) renderCalm(ctx, $(".calm-body"));
   ctx.music.checkSleep();
   // Left up past noon, the morning view gives way.
   if (morning && !isMorning()) endMorning();
