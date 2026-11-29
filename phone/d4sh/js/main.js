@@ -12,7 +12,7 @@ import { Timers } from "../../js/timers.js";
 import { esc } from "../../js/ui.js";
 import { renderCalm } from "./calm.js";
 import { isMorning, markShown, renderMorning, shownToday } from "./morning.js";
-import { fetchTrains, trainTime } from "./trains.js";
+import { fetchTrains, notSetUp, setTrainsReady, trainTime } from "./trains.js";
 import { PAPER, tickTask, WALL_NOTE, wallNote } from "./common.js";
 import { HOME, loadLayout, saveLayout } from "./layout.js";
 import { Music } from "./music.js";
@@ -399,7 +399,9 @@ async function refreshTrains() {
   }
   try {
     ctx.trains = { data: await fetchTrains(cloud), error: "" };
+    setTrainsReady(true);
   } catch (error) {
+    if (notSetUp(error)) setTrainsReady(false);
     ctx.trains = { data: ctx.trains.data, error: error.message || "trains unavailable" };
   }
   ctx.render("trains");
