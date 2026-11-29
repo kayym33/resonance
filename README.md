@@ -18,6 +18,11 @@ that stays open when you close the hub.
 - **To-do list.** Add, tick off and clear tasks.
 - **Calendar.** Today, 3-day, week and month views. Double-click to add an
   event.
+- **On your phone.** A home-screen app with your to-dos, calendar, cookbook
+  and notifications, synced with the desktop ([`phone/`](phone/README.md)).
+- **On a tablet.** d4sh, a dashboard for a small screen on the wall or the
+  desk: the time, weather, music (including starting it on an Echo), the
+  morning's news and your day ([`phone/d4sh/`](phone/d4sh/README.md)).
 
 ## Requirements
 
