@@ -12,6 +12,7 @@ import { Timers } from "../../js/timers.js";
 import { esc } from "../../js/ui.js";
 import { renderCalm } from "./calm.js";
 import { isMorning, markShown, renderMorning, shownToday } from "./morning.js";
+import { fetchTrains, trainTime } from "./trains.js";
 import { PAPER, tickTask, WALL_NOTE, wallNote } from "./common.js";
 import { HOME, loadLayout, saveLayout } from "./layout.js";
 import { Music } from "./music.js";
@@ -34,6 +35,7 @@ const SYNC_INTERVAL_MS = 60 * 1000;
 const WEATHER_INTERVAL_MS = 15 * 60 * 1000;
 // The news changes once a morning; checking every half hour picks it up.
 const NEWS_INTERVAL_MS = 30 * 60 * 1000;
+const TRAINS_INTERVAL_MS = 60 * 1000;
 // A swipe this far (stage pixels), or this fast (px/ms), turns the page.
 const SWIPE_DISTANCE = 120;
 const SWIPE_SPEED = 0.5;
@@ -58,6 +60,7 @@ const ctx = {
   night: false,
   weather: { data: null, error: "", editing: false },
   news: { data: null, error: "" },
+  trains: { data: null, error: "" },
   place() {
     try {
       const saved = JSON.parse(localStorage.getItem(CITY_KEY));
@@ -384,6 +387,24 @@ async function sendStory(link) {
   }, 4000);
 }
 
+// Trains (trains.js): only fetched on weekday mornings, when home shows them.
+
+async function refreshTrains() {
+  if (!trainTime() || !cloud.signedIn) {
+    if (ctx.trains.data || ctx.trains.error) {
+      ctx.trains = { data: null, error: "" };
+      ctx.render("trains");
+    }
+    return;
+  }
+  try {
+    ctx.trains = { data: await fetchTrains(cloud), error: "" };
+  } catch (error) {
+    ctx.trains = { data: ctx.trains.data, error: error.message || "trains unavailable" };
+  }
+  ctx.render("trains");
+}
+
 // Cooking timers: a strip over the noise, and a beep when one ends.
 
 let audio = null;
@@ -579,6 +600,7 @@ ctx.timers.listeners.push(() => {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   maybeMorning();
+  refreshTrains();
   sync.syncNow();
   ctx.music.refresh();
   ctx.render();
@@ -617,6 +639,7 @@ setInterval(() => {
 }, SYNC_INTERVAL_MS);
 setInterval(refreshWeather, WEATHER_INTERVAL_MS);
 setInterval(refreshNews, NEWS_INTERVAL_MS);
+setInterval(refreshTrains, TRAINS_INTERVAL_MS);
 
 // The phone app's service worker covers this folder too, so it opens offline.
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(() => {});
@@ -639,4 +662,5 @@ renderStatus();
 if (cloud.signedIn) sync.syncNow();
 refreshWeather();
 refreshNews();
+refreshTrains();
 ctx.music.refresh();

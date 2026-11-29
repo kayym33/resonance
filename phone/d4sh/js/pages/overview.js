@@ -3,6 +3,7 @@
 import { addDays, eventSpan, sortEvents } from "../../../js/events.js";
 import { esc, longDate, today } from "../../../js/ui.js";
 import { clockHtml, eventState, meterHtml, nowMinutes, openTasks, paintArt, taskRow } from "../common.js";
+import { TRAINS, trainTime } from "../trains.js";
 import { rainText } from "../weather.js";
 import { cityForm } from "./weather.js";
 
@@ -12,7 +13,7 @@ const METER_CELLS = 11;
 const ROWS = 4;
 
 export const name = "home";
-export const watches = new Set(["task", "event", "setting", "music", "weather", "minute"]);
+export const watches = new Set(["task", "event", "setting", "music", "weather", "minute", "trains"]);
 
 function weatherHtml(ctx) {
   const { data: weather, error, editing } = ctx.weather;
@@ -153,6 +154,25 @@ function eventsHtml(ctx) {
     ${hidden > 0 ? `<p class="more">+${hidden} more</p>` : ""}`;
 }
 
+// Weekday mornings only (trains.js): the next few trains, red if cancelled,
+// with the expected time when it's running late.
+function trainsHtml(ctx) {
+  const { data, error } = ctx.trains;
+  const trains = data?.trains ?? [];
+  const rows = trains.map((train) => {
+    const late = /^\d\d:\d\d$/.test(train.expected) && train.expected !== train.time;
+    return `
+      <li class="${train.cancelled ? "cancelled" : ""}">
+        <span class="span">${esc(train.time)}${late ? ` <em>${esc(train.expected)}</em>` : ""}</span>
+        <span class="text">${esc(train.destination)}</span>
+      </li>`;
+  }).join("");
+  const empty = error || (data ? "no trains soon" : "getting the trains...");
+  return `
+    <span class="label">${esc(TRAINS.label)}</span>
+    ${trains.length ? `<ul>${rows}</ul>` : `<p class="none">${esc(empty)}</p>`}`;
+}
+
 function tasksHtml(ctx) {
   const left = openTasks(ctx);
   const shown = left.slice(0, ROWS);
@@ -173,8 +193,9 @@ export function render(ctx, el) {
       </section>
       <section class="tile music" aria-label="now playing">${musicHtml(ctx, { cells: METER_CELLS })}</section>
     </div>
-    <div class="bottom">
+    <div class="bottom${trainTime() ? " commute" : ""}">
       <section class="tile events" aria-label="calendar">${eventsHtml(ctx)}</section>
+      ${trainTime() ? `<section class="tile trains" aria-label="trains">${trainsHtml(ctx)}</section>` : ""}
       <section class="tile tasks" aria-label="to-dos">${tasksHtml(ctx)}</section>
     </div>`;
   const canvas = el.querySelector("canvas.art");
