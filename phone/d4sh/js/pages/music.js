@@ -48,7 +48,7 @@ function statsHtml(ctx) {
       </div>`;
   }
   return `
-    ${trail(["music", "music-player"], ["stats"])}
+    ${trail(["music", "music-player"], ["stats"], `<button type="button" class="link" data-action="music-player">‹ player</button>`)}
     <div class="stats-ranges" data-noswipe>${chips}</div>
     ${body}`;
 }
@@ -57,6 +57,13 @@ export function render(ctx, el) {
   el.innerHTML = state.view === "stats" ? statsHtml(ctx) : playerHtml(ctx);
   const canvas = el.querySelector("canvas.art");
   if (canvas) paintArt(ctx, canvas, ART_SIZE);
+}
+
+// The music tab, tapped while on music: back to the player.
+export function onTabAgain(ctx) {
+  if (state.view === "player") return;
+  state.view = "player";
+  ctx.render("music");
 }
 
 export function tick(ctx, el) {
