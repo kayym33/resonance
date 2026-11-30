@@ -12,9 +12,10 @@ const CLIENT_ID = "27ad76d41d944e17b2a571fd559f0e32";
 // The playlist and top-items scopes came later (quick-start playlists,
 // music stats): tokens from before them don't have them, so the music page
 // offers to reconnect.
-const SCOPES = "user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative user-top-read";
+const SCOPES = "user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative user-top-read user-read-recently-played";
 const PLAYLIST_SCOPE = "playlist-read-private";
 const STATS_SCOPE = "user-top-read";
+const RECENT_SCOPE = "user-read-recently-played";
 const TOKEN_KEY = "d4sh.spotify";
 const PENDING_KEY = "d4sh.spotify-pending";
 const REFRESH_MARGIN_S = 60;
@@ -87,14 +88,14 @@ export class Spotify {
     return String(this.token?.scope ?? "").split(" ").includes(scope);
   }
 
-  // Whether this sign-in can list private playlists (see SCOPES).
+  // Whether this sign-in can list the playlists played lately (see SCOPES).
   get canSeePlaylists() {
-    return this.hasScope(PLAYLIST_SCOPE);
+    return this.hasScope(PLAYLIST_SCOPE) && this.hasScope(RECENT_SCOPE);
   }
 
-  // Whether this sign-in can read top artists and tracks.
+  // Whether this sign-in can read top artists and tracks, and recent plays.
   get canSeeStats() {
-    return this.hasScope(STATS_SCOPE);
+    return this.hasScope(STATS_SCOPE) && this.hasScope(RECENT_SCOPE);
   }
 
   // Off to Spotify's sign-in page; it comes back to this page with ?code=.
@@ -263,6 +264,42 @@ export class Spotify {
   async playlists(limit = 20) {
     const data = await this.api("GET", `/me/playlists?limit=${limit}`);
     return (data?.items ?? []).filter((item) => item?.uri).map((item) => ({ uri: item.uri, name: item.name }));
+  }
+
+  // The last plays (up to 50, newest first), after `since` (ms) if given.
+  async recent(since) {
+    const query = `limit=50${since ? `&after=${Math.floor(since)}` : ""}`;
+    const data = await this.api("GET", `/me/player/recently-played?${query}`);
+    return (data?.items ?? []).map((item) => ({
+      playedAt: item.played_at,
+      durationMs: Number(item.track?.duration_ms ?? 0),
+      context: item.context?.type === "playlist" ? item.context.uri : null,
+    }));
+  }
+
+  // Playlists played lately, most recent first, named from the library.
+  // Ones not in the library (e.g. Spotify's own mixes) can't be named by
+  // an app in development mode, so they're left out.
+  async recentPlaylists(limit) {
+    const [plays, library] = await Promise.all([this.recent(), this.playlists(50)]);
+    const names = new Map(library.map((playlist) => [playlist.uri, playlist.name]));
+    const seen = new Set();
+    const recent = [];
+    for (const { context } of plays) {
+      if (!context || seen.has(context) || !names.has(context)) continue;
+      seen.add(context);
+      recent.push({ uri: context, name: names.get(context) });
+    }
+    return { recent: recent.slice(0, limit), library };
+  }
+
+  // Roughly how long you've listened today: the lengths of today's plays.
+  // Spotify only gives the last 50, so 50 means "at least".
+  async listenedToday() {
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const plays = await this.recent(midnight.getTime());
+    return { ms: plays.reduce((total, play) => total + play.durationMs, 0), songs: plays.length, capped: plays.length >= 50 };
   }
 
   // Most-played artists and tracks. range: "short_term" (about 4 weeks),

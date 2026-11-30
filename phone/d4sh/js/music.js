@@ -5,8 +5,9 @@ import { SpotifyError } from "./spotify.js";
 
 const SONG_INTERVAL_MS = 5 * 1000;
 const SLEEP_KEY = "d4sh.sleep";
-// Playlists change rarely; reread them this often.
+// Recently played playlists change slowly; reread them this often.
 const PLAYLIST_INTERVAL_MS = 10 * 60 * 1000;
+const PLAYLISTS_SHOWN = 8;
 // How long "starting on ..." shows before giving up on the device.
 const START_WAIT_MS = 15 * 1000;
 // The device picker closes by itself if left open this long.
@@ -26,6 +27,7 @@ export class Music {
     this.sleepAt = Number(localStorage.getItem(SLEEP_KEY)) || null;
     // Quick-start playlists, and one waiting for a device to play on.
     this.playlists = [];
+    this.playlistsRecent = false;
     this.playlistsAt = 0;
     this.pending = null;
     this.timer = null;
@@ -65,7 +67,10 @@ export class Music {
       if (this.pending && now - this.pending.at > PICK_WAIT_MS) this.pending = null;
       if (this.spotify.canSeePlaylists && now - this.playlistsAt > PLAYLIST_INTERVAL_MS) {
         this.playlistsAt = now;
-        this.playlists = await this.spotify.playlists();
+        const { recent, library } = await this.spotify.recentPlaylists(PLAYLISTS_SHOWN);
+        // Nothing played from a playlist lately: fall back to the library.
+        this.playlists = recent.length ? recent : library.slice(0, PLAYLISTS_SHOWN);
+        this.playlistsRecent = recent.length > 0;
       }
     } catch (error) {
       this.error = error instanceof SpotifyError ? error.message : "spotify unavailable";
