@@ -466,7 +466,7 @@ function renderTimers() {
       <strong>${esc(line.clock)}</strong> ${esc(line.label)} <span class="muted">x</span></button>`).join("");
 }
 
-// A note sent to the wall (common.js): a sticky note at the top of every
+// A note sent to the wall (common.js): a sticky note above the tab bar on every
 // page until it's tapped away, which clears it everywhere.
 
 function renderWallNote() {
