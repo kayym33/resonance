@@ -352,6 +352,8 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
   color: var(--faint);
 }
 .volume .cell.on { color: var(--accent); }
+.volume .step { min-height: 40px; width: 44px; padding: 0; font-size: 20px; font-weight: 700; border-color: var(--rule); }
+.volume .level { min-width: 3ch; }
 
 /* Weather page */
 
@@ -678,10 +680,10 @@ form.city input { flex: 1; }
 .stats-ranges .chip { min-height: 44px; min-width: 96px; }
 .stats { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 44px; }
 .stats ol { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: top; }
-.stats li { counter-increment: top; display: grid; grid-template-columns: 2.2em minmax(0, 1fr); column-gap: 4px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.stats li { counter-increment: top; display: grid; grid-template-columns: 2.2em minmax(0, 1fr); column-gap: 4px; padding: 4px 0; border-bottom: 1px solid var(--rule); }
 .stats li::before { content: counter(top); grid-row: span 2; color: var(--muted); font-size: 22px; line-height: 1.1; }
 .stats li:first-child::before { color: var(--accent-text); }
-.stats li strong { color: var(--ink); font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats li strong { color: var(--ink); font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stats li span { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stats li.muted::before { content: none; }
 
@@ -912,3 +914,12 @@ form.city input { flex: 1; }
 :root[data-style="cute"] .wall-note,
 :root[data-style="cute"] .calm-body .calm-inner { border-radius: 22px; }
 
+/* Music: the playlists view, big buttons with full names. */
+.page-music .hint { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+.playlist-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(76px, auto); gap: 12px; align-content: start; overflow-y: auto; }
+.playlist-grid button { min-height: 76px; padding: 10px 16px; font-size: 19px; text-align: left; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.trail-extra .link + .link { margin-left: 18px; }
+
+/* Music stats: today's listening. */
+.today-listening { margin: -6px 0 14px; color: var(--ink-soft); font-size: 17px; flex: none; }
+.today-listening strong { color: var(--accent-text); }

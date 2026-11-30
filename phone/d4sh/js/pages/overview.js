@@ -53,7 +53,6 @@ export function musicHtml(ctx, { cells, big = false } = {}) {
         <span class="label">now playing</span>
         <div class="title muted">nothing playing</div>
         <div class="device ${error ? "error" : ""}">${esc(error || hint)}</div>
-        ${big && !pending && !starting ? playlistsHtml(ctx) : ""}
         ${buttons || cancel ? `<div class="play-on">${buttons}${cancel}</div>` : ""}
       </div>`;
   }
@@ -70,7 +69,6 @@ export function musicHtml(ctx, { cells, big = false } = {}) {
         <div class="device ${error ? "error" : ""}">${esc(error || where)}</div>
         ${canSwitch ? `<button type="button" class="link switch" data-action="spotify-pick">switch</button>` : ""}
       </div>
-      ${big && !picking ? playlistsHtml(ctx) : ""}
       <div class="meter" data-cells="${cells}">${meterHtml(ctx.music.progress(), song.durationMs, cells)}</div>
       ${big ? volumeHtml(song) : ""}
       ${big && !picking ? sleepHtml(ctx) : ""}
@@ -95,18 +93,6 @@ function pickerHtml(devices) {
       </div>`;
 }
 
-// Quick-start playlists (music page): the first few from the library, in
-// one row (long names are cut short).
-const PLAYLISTS_SHOWN = 4;
-function playlistsHtml(ctx) {
-  if (!ctx.spotify.canSeePlaylists) {
-    return `<div class="playlists"><button type="button" class="link" data-action="spotify-connect">reconnect spotify to see your playlists</button></div>`;
-  }
-  const shown = ctx.music.playlists.slice(0, PLAYLISTS_SHOWN);
-  if (!shown.length) return "";
-  return `<div class="playlists" data-noswipe>${shown.map((playlist) => `<button type="button" class="chip" data-action="spotify-playlist" data-uri="${esc(playlist.uri)}">${esc(playlist.name)}</button>`).join("")}</div>`;
-}
-
 // The sleep timer (music page): pause Spotify after a while.
 const SLEEP_CHOICES = [15, 30, 60];
 export function sleepLeft(ctx) {
@@ -120,16 +106,26 @@ function sleepHtml(ctx) {
   return `<div class="sleep" data-noswipe><span class="muted">sleep</span>${SLEEP_CHOICES.map((minutes) => `<button type="button" class="chip" data-action="sleep-set" data-value="${minutes}">${minutes}m</button>`).join("")}</div>`;
 }
 
-// Ten cells; tapping one sets the volume to it.
-const VOLUME_CELLS = 10;
+// Tapping a cell sets the volume to it. Speakers like an Echo are loud
+// early on, so the cells are close together at the quiet end; − / + nudge
+// it by VOLUME_STEP either way.
+const VOLUME_LEVELS = [2, 4, 6, 8, 10, 14, 18, 25, 35, 50];
+const VOLUME_STEP = 2;
 function volumeHtml(song) {
   if (song.volume === null || song.volume === undefined) return "";
-  const filled = Math.round((song.volume / 100) * VOLUME_CELLS);
-  const cells = Array.from({ length: VOLUME_CELLS }, (_, index) => {
-    const on = index < filled;
-    return `<button type="button" class="cell${on ? " on" : ""}" data-action="spotify-volume" data-value="${(index + 1) * 10}" aria-label="volume ${(index + 1) * 10}">${on ? "█" : "░"}</button>`;
+  const cells = VOLUME_LEVELS.map((level) => {
+    const on = song.volume >= level;
+    return `<button type="button" class="cell${on ? " on" : ""}" data-action="spotify-volume" data-value="${level}" aria-label="volume ${level}">${on ? "█" : "░"}</button>`;
   }).join("");
-  return `<div class="volume" data-noswipe><span class="muted">vol</span><span class="cells">${cells}</span><span class="muted">${esc(song.volume)}</span></div>`;
+  const down = Math.max(0, song.volume - VOLUME_STEP);
+  const up = Math.min(100, song.volume + VOLUME_STEP);
+  return `<div class="volume" data-noswipe>
+    <span class="muted">vol</span>
+    <button type="button" class="step" data-action="spotify-volume" data-value="${down}" aria-label="quieter">−</button>
+    <span class="cells">${cells}</span>
+    <button type="button" class="step" data-action="spotify-volume" data-value="${up}" aria-label="louder">+</button>
+    <span class="muted level">${esc(song.volume)}</span>
+  </div>`;
 }
 
 function eventsHtml(ctx) {
