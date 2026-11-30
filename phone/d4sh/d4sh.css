@@ -641,28 +641,34 @@ form.city input { flex: 1; }
 .morning-markets { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; margin-top: 8px; }
 .morning-side .morning-markets li { padding: 0 0 0 10px; border-bottom: 0; font-size: inherit; }
 
-/* A note sent to the wall: a sticky note over the top of every page. */
+/* A note sent to the wall: a sticky note just above the tab bar on every
+   page (home's lists rarely reach down that far; the clock stays clear). */
 .wall-note {
   position: absolute;
-  top: 4px;
+  bottom: 64px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;
-  max-width: 560px;
+  width: max-content;
+  max-width: 720px;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding-left: 14px;
+  gap: 6px;
+  padding: 10px 0 10px 20px;
   background: var(--accent);
   color: var(--background);
-  font-size: 16px;
+  font-size: 22px;
   font-weight: 700;
+  line-height: 1.25;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
 }
 .wall-note[hidden] { display: none; }
-.wall-note .text { min-width: 0; padding: 6px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wall-note button { flex: none; min-height: 0; padding: 4px 14px; border: 0; background: none; color: inherit; font-size: 20px; font-weight: 700; }
+/* Up to two lines, then cut short. */
+.wall-note .text { min-width: 0; max-height: 2.5em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wall-note button { flex: none; align-self: stretch; min-height: 0; margin: -10px 0; padding: 0 20px; border: 0; background: none; color: inherit; font-size: 28px; font-weight: 700; }
 .calm-lines .note, .morning .note { color: var(--accent-text); }
-.morning .note { font-size: 18px; margin-top: 14px; }
+.calm-lines .note { font-size: 26px; line-height: 1.35; margin-bottom: 8px; max-width: 800px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.morning .note { font-size: 22px; margin-top: 16px; }
 
 /* Weekday mornings: home's bottom row gains trains between today and to-do. */
 .bottom.commute { grid-template-columns: 1fr 1fr 1fr; }
