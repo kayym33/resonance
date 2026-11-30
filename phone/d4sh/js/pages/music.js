@@ -1,5 +1,5 @@
 // The music page: big art, the controls and the volume; a playlists view
-// (the ones played lately, big enough to read); and a stats view with the
+// (the ones played lately, then the library's, big enough to read); and a stats view with the
 // most-played artists and tracks and today's listening time.
 import { esc } from "../../../js/ui.js";
 import { paintArt, trail } from "../common.js";
@@ -41,9 +41,9 @@ function playlistsHtml(ctx) {
     body = `<p class="none">getting your playlists...</p>`;
   } else {
     body = `
-      <p class="hint">${playlistsRecent ? "played lately" : "nothing played from a playlist lately, so here are some of yours"} · tap one to play it</p>
-      <div class="playlist-grid" data-noswipe>${playlists.map((playlist) => `
-        <button type="button" data-action="music-play-playlist" data-uri="${esc(playlist.uri)}">${esc(playlist.name)}</button>`).join("")}
+      <p class="hint">${playlistsRecent ? `<span class="lately">●</span> played lately, then the rest of yours` : "your playlists"} · tap one to play it</p>
+      <div class="playlist-grid" data-noswipe>${playlists.map((playlist, index) => `
+        <button type="button" data-action="music-play-playlist" data-uri="${esc(playlist.uri)}">${index < playlistsRecent ? `<span class="lately">●</span> ` : ""}${esc(playlist.name)}</button>`).join("")}
       </div>`;
   }
   return `

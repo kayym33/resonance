@@ -261,9 +261,17 @@ export class Spotify {
 
   // The user's playlists, in their library's order (what they've pinned
   // or sorted to the top in Spotify comes first).
+  // Spotify gives 50 at a time, so bigger libraries take a few pages.
   async playlists(limit = 20) {
-    const data = await this.api("GET", `/me/playlists?limit=${limit}`);
-    return (data?.items ?? []).filter((item) => item?.uri).map((item) => ({ uri: item.uri, name: item.name }));
+    const playlists = [];
+    while (playlists.length < limit) {
+      const size = Math.min(50, limit - playlists.length);
+      const data = await this.api("GET", `/me/playlists?limit=${size}&offset=${playlists.length}`);
+      const items = data?.items ?? [];
+      playlists.push(...items.filter((item) => item?.uri).map((item) => ({ uri: item.uri, name: item.name })));
+      if (items.length < size || !data?.next) break;
+    }
+    return playlists.slice(0, limit);
   }
 
   // The last plays (up to 50, newest first), after `since` (ms) if given.
@@ -277,11 +285,12 @@ export class Spotify {
     }));
   }
 
-  // Playlists played lately, most recent first, named from the library.
-  // Ones not in the library (e.g. Spotify's own mixes) can't be named by
-  // an app in development mode, so they're left out.
+  // Playlists played lately (from the last 50 songs, so a few hours'
+  // listening), most recent first, named from the library (up to its first
+  // 200). Ones not in the library (e.g. Spotify's own mixes) can't be named
+  // by an app in development mode, so they're left out.
   async recentPlaylists(limit) {
-    const [plays, library] = await Promise.all([this.recent(), this.playlists(50)]);
+    const [plays, library] = await Promise.all([this.recent(), this.playlists(200)]);
     const names = new Map(library.map((playlist) => [playlist.uri, playlist.name]));
     const seen = new Set();
     const recent = [];
