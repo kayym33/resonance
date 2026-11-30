@@ -100,6 +100,9 @@ reload.
   old link off, set a new key:
   `npx supabase secrets set WALL_KEY=<openssl rand -hex 24> WALL_USER=<user id> --yes`,
   then `npx supabase functions deploy wall --no-verify-jwt --yes`.
+- **Notes arrive in seconds:** every 5 seconds while the screen is on,
+  `checkWallNote` asks for just the note's `updated_at` and runs the full
+  sync when it differs (everything else still syncs every minute).
 - **The click** for a new note is synthesised with Web Audio (`clicker()` in
   `main.js`). `d4sh.note-heard` remembers the last note clicked for, so a
   reload is quiet and a note that came while the screen was off clicks

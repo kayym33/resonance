@@ -517,6 +517,27 @@ function renderTimers() {
 // wakes.
 const HEARD_KEY = "d4sh.note-heard";
 
+// A note should arrive in seconds, not at the next minute's sync, so this
+// asks for just the note's timestamp every few seconds while the screen is
+// on, and runs the full sync only when it differs from ours.
+const NOTE_CHECK_MS = 5 * 1000;
+let checkingNote = false;
+
+async function checkWallNote() {
+  if (checkingNote || sync.busy || !cloud.signedIn || document.visibilityState !== "visible") return;
+  checkingNote = true;
+  try {
+    const rows = await cloud.request("GET", "/rest/v1/items?select=updated_at&kind=eq.setting&id=eq.wall_note");
+    const remote = rows?.[0]?.updated_at;
+    const local = store.records.setting?.[WALL_NOTE]?.updated_at;
+    if (remote && (!local || Date.parse(remote) !== Date.parse(local))) sync.syncNow();
+  } catch {
+    // The minute's sync shows any problem.
+  } finally {
+    checkingNote = false;
+  }
+}
+
 function renderWallNote() {
   const note = wallNote(ctx);
   const id = note ? String(note.at ?? note.text) : "";
@@ -728,6 +749,7 @@ setInterval(driftNoise, 1500);
 setInterval(() => {
   if (document.visibilityState === "visible") sync.syncNow();
 }, SYNC_INTERVAL_MS);
+setInterval(checkWallNote, NOTE_CHECK_MS);
 setInterval(refreshWeather, WEATHER_INTERVAL_MS);
 setInterval(refreshNews, NEWS_INTERVAL_MS);
 setInterval(refreshTrains, TRAINS_INTERVAL_MS);
