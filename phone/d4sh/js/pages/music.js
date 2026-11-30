@@ -43,7 +43,7 @@ function playlistsHtml(ctx) {
     body = `
       <p class="hint">${playlistsRecent ? `<span class="lately">●</span> played lately, then the rest of yours` : "your playlists"} · tap one to play it</p>
       <div class="playlist-grid" data-noswipe>${playlists.map((playlist, index) => `
-        <button type="button" data-action="music-play-playlist" data-uri="${esc(playlist.uri)}">${index < playlistsRecent ? `<span class="lately">●</span> ` : ""}${esc(playlist.name)}</button>`).join("")}
+        <button type="button" data-action="music-play-playlist" data-uri="${esc(playlist.uri)}">${index < playlistsRecent ? `<span class="lately">●</span> ` : ""}${playlist.mix ? `<span class="mix">mix ·</span> ${esc(playlist.track)}` : esc(playlist.name)}</button>`).join("")}
       </div>`;
   }
   return `

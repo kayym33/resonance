@@ -38,7 +38,13 @@ const ACCOUNTS_URL = MOCK ?? "https://accounts.spotify.com";
 const API_URL = MOCK ? `${MOCK}/v1` : "https://api.spotify.com/v1";
 const RETURN_PARAMS = ["code", "state", "error"];
 
-export class SpotifyError extends Error {}
+export class SpotifyError extends Error {
+  constructor(message, status = null) {
+    super(message);
+    // Spotify's HTTP status, when it answered with an error.
+    this.status = status;
+  }
+}
 
 // True when talking to a stand-in Spotify (tests only).
 export const pretend = Boolean(MOCK);
@@ -205,10 +211,10 @@ export class Spotify {
       if (this.token) this.token.expires_at = 0;
       throw new SpotifyError("spotify session expired");
     }
-    if (response.status === 403) throw new SpotifyError("playback controls need spotify premium");
-    if (response.status === 404) throw new SpotifyError("start spotify on a device first");
-    if (response.status === 429) throw new SpotifyError("spotify says slow down");
-    if (!response.ok) throw new SpotifyError(`spotify error ${response.status}`);
+    if (response.status === 403) throw new SpotifyError("playback controls need spotify premium", 403);
+    if (response.status === 404) throw new SpotifyError("start spotify on a device first", 404);
+    if (response.status === 429) throw new SpotifyError("spotify says slow down", 429);
+    if (!response.ok) throw new SpotifyError(`spotify error ${response.status}`, response.status);
     const text = await response.text();
     return text ? JSON.parse(text) : null;
   }
@@ -282,22 +288,25 @@ export class Spotify {
       playedAt: item.played_at,
       durationMs: Number(item.track?.duration_ms ?? 0),
       context: item.context?.type === "playlist" ? item.context.uri : null,
+      track: [item.track?.name, item.track?.artists?.[0]?.name].filter(Boolean).join(" – "),
     }));
   }
 
   // Playlists played lately (from the last 50 songs, so a few hours'
   // listening), most recent first, named from the library (up to its first
-  // 200). Ones not in the library (e.g. Spotify's own mixes) can't be named
-  // by an app in development mode, so they're left out.
+  // 200). Spotify's own (song radios, Daily Mixes) can't be read or named
+  // by an app in development mode, even saved, so those are "mixes",
+  // labelled with the song last played from them.
   async recentPlaylists(limit) {
     const [plays, library] = await Promise.all([this.recent(), this.playlists(200)]);
     const names = new Map(library.map((playlist) => [playlist.uri, playlist.name]));
     const seen = new Set();
     const recent = [];
-    for (const { context } of plays) {
-      if (!context || seen.has(context) || !names.has(context)) continue;
+    for (const { context, track } of plays) {
+      if (!context || seen.has(context)) continue;
       seen.add(context);
-      recent.push({ uri: context, name: names.get(context) });
+      if (names.has(context)) recent.push({ uri: context, name: names.get(context) });
+      else if (track) recent.push({ uri: context, name: `mix · ${track}`, track, mix: true });
     }
     return { recent: recent.slice(0, limit), library };
   }

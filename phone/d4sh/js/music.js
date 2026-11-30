@@ -12,12 +12,16 @@ const PLAYLISTS_SHOWN = 8;
 const START_WAIT_MS = 15 * 1000;
 // The device picker closes by itself if left open this long.
 const PICK_WAIT_MS = 30 * 1000;
+// A failed tap's message outlasts the next few polls.
+const ERROR_HOLD_MS = 6 * 1000;
 
 export class Music {
   constructor(spotify) {
     this.spotify = spotify;
     this.song = null;
     this.error = "";
+    // When a tap last failed (see ERROR_HOLD_MS).
+    this.errorAt = 0;
     // When nothing's playing: where it could play, and the one just tapped.
     this.devices = [];
     this.starting = null;
@@ -58,8 +62,9 @@ export class Music {
     const before = state();
     try {
       this.song = await this.spotify.current();
-      this.error = "";
       const now = Date.now();
+      // A tap's error stays a few seconds, long enough to read.
+      if (now - this.errorAt > ERROR_HOLD_MS) this.error = "";
       // Done once it's playing on the chosen device (or given up on).
       if (this.starting && ((this.song && this.song.device === this.starting.name) || now - this.starting.at > START_WAIT_MS)) this.starting = null;
       if (this.picking && now - this.picking > PICK_WAIT_MS) this.picking = null;
@@ -97,6 +102,20 @@ export class Music {
     if (this.song?.playing) this.control("pause");
   }
 
+  // Starts a playlist. Spotify may refuse its own mixes to an app like
+  // this one, with a 403 or 404 that would otherwise read as "needs
+  // premium" or "start spotify first".
+  async playContext(uri, deviceId, mix) {
+    try {
+      await this.spotify.playContext(uri, deviceId ?? undefined);
+    } catch (error) {
+      if (mix && error instanceof SpotifyError && [403, 404].includes(error.status)) {
+        throw new SpotifyError("spotify won't let d4sh start that mix, sorry");
+      }
+      throw error;
+    }
+  }
+
   async control(name, value) {
     try {
       if (name === "toggle") {
@@ -121,10 +140,10 @@ export class Music {
         const playlist = this.playlists.find((candidate) => candidate.uri === value);
         if (this.song) {
           // Something's on: play it there.
-          await this.spotify.playContext(value);
+          await this.playContext(value, null, playlist?.mix);
         } else {
           // Nothing's on: ask where (the device buttons, see play-on).
-          this.pending = { uri: value, name: playlist?.name ?? "it", at: Date.now() };
+          this.pending = { uri: value, name: playlist?.name ?? "it", mix: Boolean(playlist?.mix), at: Date.now() };
           this.devices = await this.spotify.devices();
         }
       } else if (name === "play-on") {
@@ -134,7 +153,7 @@ export class Music {
         this.pending = null;
         this.starting = { name: device?.name ?? "that device", at: Date.now() };
         this.changed();
-        if (pending) await this.spotify.playContext(pending.uri, value);
+        if (pending) await this.playContext(pending.uri, value, pending.mix);
         else await this.spotify.playOn(value);
       } else if (name === "volume") {
         await this.spotify.volume(value);
@@ -143,6 +162,7 @@ export class Music {
       this.error = "";
     } catch (error) {
       this.error = error instanceof SpotifyError ? error.message : "spotify unavailable";
+      this.errorAt = Date.now();
       this.starting = null;
       this.picking = null;
       this.pending = null;
