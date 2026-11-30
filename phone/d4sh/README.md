@@ -16,8 +16,10 @@ and hidden tabs (**settings**); home can't be hidden.
 - **home**: the time, weather (with "rain from 16:00" when rain's likely
   later today), now playing, today's events and the first to-dos.
 - **music**: big art and controls, volume, a sleep timer (15/30/60 min,
-  then pause), quick-start playlists, and **switch** to move what's playing
-  to another device. With nothing playing, it lists the devices to start on.
+  then pause), **switch** to move what's playing to another device, and
+  **playlists** (8 big buttons: the ones in your last 50 songs first, marked
+  with a dot, then the rest of your library's order). With nothing playing,
+  it lists the devices to start on.
 - **weather**: the next hours and days.
 - **news**: this morning's BBC headlines (5 tech, 5 business, 3 Scotland,
   3 UK) with their one-line summaries, and a markets row. Tap a story to

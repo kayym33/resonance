@@ -27,7 +27,8 @@ export class Music {
     this.sleepAt = Number(localStorage.getItem(SLEEP_KEY)) || null;
     // Quick-start playlists, and one waiting for a device to play on.
     this.playlists = [];
-    this.playlistsRecent = false;
+    // How many of them (from the front) were played lately.
+    this.playlistsRecent = 0;
     this.playlistsAt = 0;
     this.pending = null;
     this.timer = null;
@@ -68,9 +69,10 @@ export class Music {
       if (this.spotify.canSeePlaylists && now - this.playlistsAt > PLAYLIST_INTERVAL_MS) {
         this.playlistsAt = now;
         const { recent, library } = await this.spotify.recentPlaylists(PLAYLISTS_SHOWN);
-        // Nothing played from a playlist lately: fall back to the library.
-        this.playlists = recent.length ? recent : library.slice(0, PLAYLISTS_SHOWN);
-        this.playlistsRecent = recent.length > 0;
+        // The ones played lately first, then the library fills the rest.
+        const lately = new Set(recent.map((playlist) => playlist.uri));
+        this.playlists = [...recent, ...library.filter((playlist) => !lately.has(playlist.uri))].slice(0, PLAYLISTS_SHOWN);
+        this.playlistsRecent = recent.length;
       }
     } catch (error) {
       this.error = error instanceof SpotifyError ? error.message : "spotify unavailable";
