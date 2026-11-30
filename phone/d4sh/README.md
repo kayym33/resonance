@@ -18,7 +18,11 @@ and hidden tabs (**settings**); home can't be hidden.
 - **music**: big art and controls, volume, a sleep timer (15/30/60 min,
   then pause), **switch** to move what's playing to another device, and
   **playlists** (8 big buttons: the ones in your last 50 songs first, marked
-  with a dot, then the rest of your library's order). With nothing playing,
+  with a dot, then the rest of your library's order). Spotify's own
+  playlists (song radios, Daily Mixes) can't be read by apps in development
+  mode, even saved, so one played lately shows as **mix · <song – artist>**
+  (the song last played from it) and still starts when tapped, if Spotify
+  allows it. With nothing playing,
   it lists the devices to start on.
 - **weather**: the next hours and days.
 - **news**: this morning's BBC headlines (5 tech, 5 business, 3 Scotland,
