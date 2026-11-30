@@ -31,8 +31,10 @@ CRT, paper, soft, bold and cute & pink. Each sets its own colours for day
 and night, type and shapes.
 
 A **wall note** (sent from the phone app's today page, the desktop's
-`wall <note>`, or the note link below) sits above the tab bar until it's
-tapped away, and a new one makes a dog-clicker click.
+`wall <note>`, or the note link below) opens big over everything with a
+dog-clicker click. **keep** (or a tap anywhere) shrinks it to a small note in
+the bottom right, which opens big again when tapped; **clear** takes it down
+everywhere.
 
 After a while untouched it goes **calm**: just the time and three quiet
 lines. The first time it's turned on or woken between 5am and noon, a
@@ -96,7 +98,10 @@ reload.
   `wall` edge function with the key from after the `#` (browsers never
   send that part to the site); the function checks it against the
   `WALL_KEY` secret and writes only the `wall_note` setting of the
-  `WALL_USER` account, with the service role. To set it up, or to turn an
+  `WALL_USER` account, with the service role. The page then asks every 10
+  seconds (`{key, check: at}`) whether that note is still up, and shows
+  "seen" once it's cleared (or "a newer note is up now"); the function
+  never sends back any note's text. To set it up, or to turn an
   old link off, set a new key:
   `npx supabase secrets set WALL_KEY=<openssl rand -hex 24> WALL_USER=<user id> --yes`,
   then `npx supabase functions deploy wall --no-verify-jwt --yes`.
@@ -106,7 +111,9 @@ reload.
 - **The click** for a new note is synthesised with Web Audio (`clicker()` in
   `main.js`). `d4sh.note-heard` remembers the last note clicked for, so a
   reload is quiet and a note that came while the screen was off clicks
-  when it wakes. Browsers keep sound off until the page is touched, so
+  when it wakes; `d4sh.note-kept` the last one shrunk, so an unread note is
+  still big after a reload. The big note (`.note-big`, over calm and the
+  morning view) takes its own taps: they don't wake calm. Browsers keep sound off until the page is touched, so
   after a reload it stays silent until the first tap.
 - **Morning view** (`js/morning.js`): shown on load, on `visibilitychange`,
   on waking from calm, or after a gap of more than 5 minutes between the

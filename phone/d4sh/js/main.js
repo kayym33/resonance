@@ -208,7 +208,9 @@ function endMorning() {
 
 function activity(event) {
   lastActivity = Date.now();
+  // A big note sits over calm and the morning view; its taps are its own.
   if (!calm && !morning) return;
+  if (event.target.closest?.(".note-big")) return;
   event.preventDefault();
   event.stopPropagation();
   if (morning) endMorning();
@@ -510,12 +512,34 @@ function renderTimers() {
       <strong>${esc(line.clock)}</strong> ${esc(line.label)} <span class="muted">x</span></button>`).join("");
 }
 
-// A note sent to the wall (common.js): a sticky note above the tab bar on every
-// page until it's tapped away, which clears it everywhere. A new one clicks,
-// once per tablet: d4sh.note-heard remembers the last note it clicked for,
-// so a reload stays quiet and one that came while it was off clicks when it
-// wakes.
+// A note sent to the wall (common.js). A new one opens big, over everything,
+// and clicks; "keep" (or a tap anywhere) shrinks it to a small note in the
+// corner, which opens big again when tapped, and "clear" takes it down
+// everywhere. Per tablet: d4sh.note-heard is the last note it clicked for
+// (so a reload stays quiet, and one that came while it was off clicks when
+// it wakes) and d4sh.note-kept the last one shrunk (so an unread note is
+// still big after a reload).
 const HEARD_KEY = "d4sh.note-heard";
+const KEPT_KEY = "d4sh.note-kept";
+let noteOpened = false;
+
+function noteId(note) {
+  return note ? String(note.at ?? note.text) : "";
+}
+
+// Longer notes get smaller type, so all 140 characters fit.
+function noteSize(text) {
+  if (text.length <= 22) return "short";
+  return text.length <= 90 ? "medium" : "long";
+}
+
+function noteWhen(at) {
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return "";
+  const clock = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const today = new Date().toDateString() === date.toDateString();
+  return today ? clock : `${date.toLocaleDateString("en-GB", { weekday: "short" }).toLowerCase()} ${clock}`;
+}
 
 // A note should arrive in seconds, not at the next minute's sync, so this
 // asks for just the note's timestamp every few seconds while the screen is
@@ -540,7 +564,7 @@ async function checkWallNote() {
 
 function renderWallNote() {
   const note = wallNote(ctx);
-  const id = note ? String(note.at ?? note.text) : "";
+  const id = noteId(note);
   const heard = localStorage.getItem(HEARD_KEY);
   // The first time, take whatever's up as already heard.
   if (heard === null) localStorage.setItem(HEARD_KEY, id);
@@ -548,11 +572,21 @@ function renderWallNote() {
     localStorage.setItem(HEARD_KEY, id);
     clicker();
   }
-  const el = $(".wall-note");
-  el.hidden = !note;
-  el.innerHTML = note
-    ? `<span class="text">${esc(note.text)}</span><button type="button" data-action="wall-clear" aria-label="clear the note">×</button>`
-    : "";
+  const big = Boolean(note) && (noteOpened || localStorage.getItem(KEPT_KEY) !== id);
+  const small = $(".wall-note");
+  small.hidden = !note || big;
+  small.innerHTML = note && !big ? `<span class="text">${esc(note.text)}</span>` : "";
+  const full = $(".note-big");
+  full.hidden = !big;
+  full.innerHTML = big ? `
+    <div class="note-card" role="dialog" aria-label="a note for you">
+      <div class="note-head"><span class="label">a note for you</span><span class="muted">${esc(noteWhen(note.at))}</span></div>
+      <p class="note-text ${noteSize(note.text)}">${esc(note.text)}</p>
+      <div class="note-buttons">
+        <button type="button" class="solid" data-action="wall-keep">keep</button>
+        <button type="button" data-action="wall-clear">clear</button>
+      </div>
+    </div>` : "";
 }
 
 // Sign-in, shared with the phone app
@@ -603,7 +637,19 @@ const ACTIONS = {
   "spotify-pick-cancel": () => ctx.music.control("pick-cancel"),
   "news-send": (_, target) => sendStory(target.dataset.link),
   "sleep-set": (_, target) => ctx.music.setSleep(Number(target.dataset.value) || null),
-  "wall-clear": () => data.saveSetting(WALL_NOTE, null),
+  "wall-clear": () => {
+    noteOpened = false;
+    data.saveSetting(WALL_NOTE, null);
+  },
+  "wall-keep": () => {
+    noteOpened = false;
+    localStorage.setItem(KEPT_KEY, noteId(wallNote(ctx)));
+    renderWallNote();
+  },
+  "wall-open": () => {
+    noteOpened = true;
+    renderWallNote();
+  },
   "calm-now": () => goCalm(),
   "city-edit": () => {
     ctx.weather.editing = true;
