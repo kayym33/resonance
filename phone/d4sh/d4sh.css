@@ -641,31 +641,62 @@ form.city input { flex: 1; }
 .morning-markets { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; margin-top: 8px; }
 .morning-side .morning-markets li { padding: 0 0 0 10px; border-bottom: 0; font-size: inherit; }
 
-/* A note sent to the wall: a sticky note just above the tab bar on every
-   page (home's lists rarely reach down that far; the clock stays clear). */
+/* A note sent to the wall. New, it opens big over everything (.note-big);
+   kept, it's a small note in the bottom right, just above the tab bar (the
+   emptiest corner on every page), which opens big again when tapped. */
 .wall-note {
   position: absolute;
+  right: 28px;
   bottom: 64px;
-  left: 50%;
-  transform: translateX(-50%);
   z-index: 4;
   width: max-content;
-  max-width: 720px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 0 10px 20px;
+  max-width: 300px;
+  padding: 10px 16px;
   background: var(--accent);
   color: var(--background);
-  font-size: 22px;
+  font-size: 17px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.3;
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+  cursor: pointer;
 }
 .wall-note[hidden] { display: none; }
-/* Up to two lines, then cut short. */
-.wall-note .text { min-width: 0; max-height: 2.5em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.wall-note button { flex: none; align-self: stretch; min-height: 0; margin: -10px 0; padding: 0 20px; border: 0; background: none; color: inherit; font-size: 28px; font-weight: 700; }
+/* Up to three lines, then cut short. */
+.wall-note .text { display: -webkit-box; max-height: 3.9em; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+
+.note-big {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: calm-in 400ms ease-out;
+}
+.note-big[hidden] { display: none; }
+/* The page shows faintly through. */
+.note-big::before { content: ""; position: absolute; inset: 0; background: var(--background); opacity: 0.88; }
+.note-card {
+  position: relative;
+  width: 800px;
+  max-height: 520px;
+  padding: 30px 44px 32px;
+  background: var(--background);
+  border: 1px solid var(--ink);
+  border-top: 8px solid var(--accent);
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.08);
+  animation: note-in 450ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes note-in { from { transform: translateY(24px) scale(0.96); opacity: 0; } }
+.note-head { display: flex; justify-content: space-between; align-items: baseline; }
+.note-head .label { color: var(--accent-text); font-size: 15px; }
+.note-head .muted { font-size: 15px; }
+.note-text { margin: 18px 0 30px; color: var(--ink); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.note-text.short { font-size: 54px; letter-spacing: -0.01em; }
+.note-text.medium { font-size: 40px; }
+.note-text.long { font-size: 31px; }
+.note-buttons { display: flex; gap: 12px; }
+.note-buttons button { min-width: 140px; min-height: 56px; font-size: 19px; }
 .calm-lines .note, .morning .note { color: var(--accent-text); }
 .calm-lines .note { font-size: 26px; line-height: 1.35; margin-bottom: 8px; max-width: 800px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .morning .note { font-size: 22px; margin-top: 16px; }
@@ -776,8 +807,7 @@ form.city input { flex: 1; }
 :root[data-style="paper"] .calm-time { font-weight: 400; letter-spacing: -0.02em; }
 :root[data-style="paper"] button { border-color: transparent; border-bottom-color: var(--rule); }
 :root[data-style="paper"] button.link,
-:root[data-style="paper"] .tabs .tab,
-:root[data-style="paper"] .wall-note button { border: 0; }
+:root[data-style="paper"] .tabs .tab { border: 0; }
 :root[data-style="paper"] .chip.on { background: none; color: var(--ink); border-bottom: 2px solid var(--ink); }
 :root[data-style="paper"] .top,
 :root[data-style="paper"] .trail { border-bottom-color: var(--rule); }
@@ -824,6 +854,7 @@ form.city input { flex: 1; }
 :root[data-style="soft"] .tabs .tab.on::before { border-radius: 3px; }
 :root[data-style="soft"] .label { text-transform: none; letter-spacing: 0; font-size: 13px; }
 :root[data-style="soft"] .wall-note,
+:root[data-style="soft"] .note-card,
 :root[data-style="soft"] .calm-body .calm-inner { border-radius: 18px; }
 
 /* Bold: brutalist. Thick black lines, heavy type, blocks of accent. */
@@ -853,9 +884,9 @@ form.city input { flex: 1; }
 :root[data-style="bold"] input,
 :root[data-style="bold"] .theme-select { border-width: 3px; border-color: var(--ink); }
 :root[data-style="bold"] button.link,
-:root[data-style="bold"] .tabs .tab,
-:root[data-style="bold"] .wall-note button { border: 0; }
+:root[data-style="bold"] .tabs .tab { border: 0; }
 :root[data-style="bold"] .top { border-bottom-width: 4px; }
+:root[data-style="bold"] .note-card { border: 3px solid var(--ink); border-top: 10px solid var(--accent); }
 :root[data-style="bold"] .trail { border-bottom-width: 3px; }
 :root[data-style="bold"] .tabs { border-top-width: 4px; }
 :root[data-style="bold"] .bottom li { border-bottom-width: 2px; }
@@ -906,8 +937,7 @@ form.city input { flex: 1; }
 :root[data-style="cute"] input,
 :root[data-style="cute"] .theme-select { border-radius: 18px; border-width: 2px; border-color: var(--rule); }
 :root[data-style="cute"] button.link,
-:root[data-style="cute"] .tabs .tab,
-:root[data-style="cute"] .wall-note button { border: 0; }
+:root[data-style="cute"] .tabs .tab { border: 0; }
 :root[data-style="cute"] .volume .cell { border-radius: 0; }
 :root[data-style="cute"] .chip { border-radius: 999px; }
 :root[data-style="cute"] .chip.on,
@@ -918,6 +948,7 @@ form.city input { flex: 1; }
 :root[data-style="cute"] .tabs .tab.on::before { border-radius: 3px; }
 :root[data-style="cute"] .label { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--accent-text); }
 :root[data-style="cute"] .wall-note,
+:root[data-style="cute"] .note-card,
 :root[data-style="cute"] .calm-body .calm-inner { border-radius: 22px; }
 
 /* Music: the playlists view, big buttons with full names. */

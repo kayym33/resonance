@@ -1,7 +1,10 @@
 // POST {key, text}: put a note on one person's wall (d4sh), from a link
 // they share with someone who has no t1ld3 account (phone/note/). It only
-// ever writes the "wall_note" setting: the link can't read or change
-// anything else.
+// ever writes the "wall_note" setting, and answers {ok, at}.
+// POST {key, check: at}: is the note sent at `at` still up? Answers
+// {state: "up"}, {state: "seen", at} once it's been cleared (with when), or
+// {state: "replaced"} when another note took its place. Never the text of
+// any note: the link can't read anything else.
 //
 // Secrets: WALL_KEY (the long random key in the link) and WALL_USER (the
 // t1ld3 user id whose wall it is). Changing WALL_KEY turns old links off.
@@ -32,7 +35,7 @@ Deno.serve(async (request) => {
   const wallUser = Deno.env.get("WALL_USER") ?? "";
   if (wallKey.length < 32 || !UUID.test(wallUser)) return json({ error: "the wall isn't set up yet" }, 503);
 
-  let message: { key?: unknown; text?: unknown };
+  let message: { key?: unknown; text?: unknown; check?: unknown };
   try {
     message = await request.json();
   } catch {
@@ -41,13 +44,24 @@ Deno.serve(async (request) => {
   if (typeof message.key !== "string" || !(await sameKey(message.key, wallKey))) {
     return json({ error: "this link doesn't work any more" }, 401);
   }
-  const text = typeof message.text === "string" ? message.text.trim().replace(/\s+/g, " ") : "";
-  if (!text) return json({ error: "write a note first" }, 400);
-  if (text.length > MAX_TEXT) return json({ error: `keep it under ${MAX_TEXT} characters` }, 400);
-
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });
+
+  if (typeof message.check === "string") {
+    const { data: row, error } = await admin.from("items")
+      .select("data, deleted, server_updated_at")
+      .eq("user_id", wallUser).eq("kind", "setting").eq("id", "wall_note")
+      .maybeSingle();
+    if (error) return json({ error: "couldn't check, try again" }, 500);
+    // Clearing the note leaves a deleted row (a tombstone), dated when.
+    if (!row || row.deleted) return json({ state: "seen", at: row?.server_updated_at ?? null });
+    return json({ state: row.data?.value?.at === message.check ? "up" : "replaced" });
+  }
+
+  const text = typeof message.text === "string" ? message.text.trim().replace(/\s+/g, " ") : "";
+  if (!text) return json({ error: "write a note first" }, 400);
+  if (text.length > MAX_TEXT) return json({ error: `keep it under ${MAX_TEXT} characters` }, 400);
   // The same row the apps write (data.js saveSetting): kind "setting", id
   // the setting's name, data {value}. The server stamps server_updated_at,
   // so every device pulls it on its next sync.
@@ -61,5 +75,5 @@ Deno.serve(async (request) => {
     updated_at: at,
   }, { onConflict: "user_id,kind,id" });
   if (error) return json({ error: "couldn't put it up, try again" }, 500);
-  return json({ ok: true });
+  return json({ ok: true, at });
 });
