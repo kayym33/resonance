@@ -1,7 +1,8 @@
 // d4sh: t1ld3 on a desk screen. Full-screen pages, named in a tab bar
 // along the bottom (or swiped between): home, music, weather, to-do,
 // habits, calendar and the cookbook, in the order chosen in settings.
-// Left alone for a while it goes calm (calm.js); a tap wakes it to home.
+// Left alone for a while it goes calm (calm.js); a tap wakes it to the
+// page it was on.
 // It shares the phone app's sign-in and synced records (same site, same
 // localStorage), so signing in on either signs in both.
 import { applyAccent, SPECK_SHARE } from "../../js/accent.js";
@@ -160,7 +161,8 @@ function renderTabs() {
 
 // Calm: after the chosen while untouched (never while a page is busy,
 // i.e. cooking), cover everything with calm.js's quiet view. The first
-// touch only wakes it, to home; it doesn't also tap whatever was under it.
+// touch only wakes it, back to the page it was on; it doesn't also tap
+// whatever was under it.
 
 let calm = false;
 let lastActivity = Date.now();
@@ -170,7 +172,6 @@ const stars = new Stars($(".calm-stars"));
 function goCalm() {
   if (morning) return;
   calm = true;
-  goHome();
   renderCalm(ctx, $(".calm-body"));
   $(".calm").hidden = false;
   stars.start(specksFor(ctx));
@@ -180,7 +181,6 @@ function wake() {
   calm = false;
   stars.stop();
   $(".calm").hidden = true;
-  goHome();
   maybeMorning();
 }
 
