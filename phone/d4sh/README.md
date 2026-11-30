@@ -30,6 +30,10 @@ and hidden tabs (**settings**); home can't be hidden.
 CRT, paper, soft, bold and cute & pink. Each sets its own colours for day
 and night, type and shapes.
 
+A **wall note** (sent from the phone app's today page, the desktop's
+`wall <note>`, or the note link below) sits above the tab bar until it's
+tapped away, and a new one makes a dog-clicker click.
+
 After a while untouched it goes **calm**: just the time and three quiet
 lines. The first time it's turned on or woken between 5am and noon, a
 **morning view** comes first: weather, today's plans, what's left, the top
@@ -87,6 +91,20 @@ reload.
   opens a link to another site with `openWindow` instead of navigating the
   app. After changing the function, deploy it:
   `npx supabase functions deploy push --no-verify-jwt --yes`.
+- **The note link** (`../note/`, at `https://t1ld3.kaylamc.uk/note/#<key>`)
+  lets someone without a t1ld3 account put up a wall note. It calls the
+  `wall` edge function with the key from after the `#` (browsers never
+  send that part to the site); the function checks it against the
+  `WALL_KEY` secret and writes only the `wall_note` setting of the
+  `WALL_USER` account, with the service role. To set it up, or to turn an
+  old link off, set a new key:
+  `npx supabase secrets set WALL_KEY=<openssl rand -hex 24> WALL_USER=<user id> --yes`,
+  then `npx supabase functions deploy wall --no-verify-jwt --yes`.
+- **The click** for a new note is synthesised with Web Audio (`clicker()` in
+  `main.js`). `d4sh.note-heard` remembers the last note clicked for, so a
+  reload is quiet and a note that came while the screen was off clicks
+  when it wakes. Browsers keep sound off until the page is touched, so
+  after a reload it stays silent until the first tap.
 - **Morning view** (`js/morning.js`): shown on load, on `visibilitychange`,
   on waking from calm, or after a gap of more than 5 minutes between the
   1-second ticks, since not every tablet reports the screen coming on.

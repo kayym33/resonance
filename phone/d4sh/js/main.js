@@ -451,6 +451,50 @@ function beep() {
   }
 }
 
+// Browsers keep sound off until the page has been touched, so a sound
+// asked for before that would wait and play on the next tap, late. The
+// first touch wakes the audio; until then, nothing plays.
+document.addEventListener("pointerdown", () => {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") audio.resume();
+  } catch {
+    // No sound here.
+  }
+}, true);
+
+// A dog-training clicker (the press, then the release), for a new wall
+// note: a burst of noise ringing at a high pitch, dying away in a few ms.
+function clicker() {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state !== "running") return;
+    const rate = audio.sampleRate;
+    [[0, 3400, 1], [0.075, 2700, 0.7]].forEach(([offset, pitch, loudness]) => {
+      const start = audio.currentTime + 0.02 + offset;
+      const length = Math.round(rate * 0.04);
+      const buffer = audio.createBuffer(1, length, rate);
+      const samples = buffer.getChannelData(0);
+      for (let index = 0; index < length; index += 1) {
+        const fade = Math.exp(-index / (rate * 0.005));
+        samples[index] = fade * ((Math.random() * 2 - 1) * 0.6 + Math.sin((2 * Math.PI * pitch * index) / rate) * 0.4);
+      }
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      const filter = audio.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = pitch;
+      filter.Q.value = 3;
+      const gain = audio.createGain();
+      gain.gain.value = 2.2 * loudness;
+      source.connect(filter).connect(gain).connect(audio.destination);
+      source.start(start);
+    });
+  } catch {
+    // No sound here.
+  }
+}
+
 let doneTimers = null;
 
 function renderTimers() {
@@ -467,10 +511,22 @@ function renderTimers() {
 }
 
 // A note sent to the wall (common.js): a sticky note above the tab bar on every
-// page until it's tapped away, which clears it everywhere.
+// page until it's tapped away, which clears it everywhere. A new one clicks,
+// once per tablet: d4sh.note-heard remembers the last note it clicked for,
+// so a reload stays quiet and one that came while it was off clicks when it
+// wakes.
+const HEARD_KEY = "d4sh.note-heard";
 
 function renderWallNote() {
   const note = wallNote(ctx);
+  const id = note ? String(note.at ?? note.text) : "";
+  const heard = localStorage.getItem(HEARD_KEY);
+  // The first time, take whatever's up as already heard.
+  if (heard === null) localStorage.setItem(HEARD_KEY, id);
+  else if (note && id !== heard) {
+    localStorage.setItem(HEARD_KEY, id);
+    clicker();
+  }
   const el = $(".wall-note");
   el.hidden = !note;
   el.innerHTML = note

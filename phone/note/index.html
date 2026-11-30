@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#fff4f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1e181b" media="(prefers-color-scheme: dark)">
+  <title>a note for the wall</title>
+  <!--
+    A page for someone without a t1ld3 account to put a note on the wall
+    (d4sh). The link carries a key after the # (never sent to the site),
+    which the "wall" edge function checks; it can only set the wall note.
+  -->
+  <style>
+    :root {
+      --background: #fff4f7;
+      --card: #ffffff;
+      --ink: #3b2a33;
+      --muted: #8f7482;
+      --accent: #d94f86;
+      --accent-ink: #ffffff;
+      --line: #f1d6e1;
+      --problem: #b3261e;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #1e181b;
+        --card: #2a2125;
+        --ink: #f4e7ed;
+        --muted: #b597a6;
+        --accent: #f08db3;
+        --accent-ink: #2a1520;
+        --line: #43333b;
+        --problem: #ff9b93;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 24px max(20px, env(safe-area-inset-right)) 24px max(20px, env(safe-area-inset-left));
+      background: var(--background);
+      color: var(--ink);
+      font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main { width: 100%; max-width: 420px; }
+    .face {
+      margin: 0 0 6px;
+      color: var(--accent);
+      font-size: 18px;
+      font-weight: 700;
+    }
+    h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.2; }
+    .lede { margin: 0 0 22px; color: var(--muted); }
+    form {
+      padding: 16px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 6px 24px rgba(217, 79, 134, 0.08);
+    }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 104px;
+      padding: 12px 14px;
+      resize: none;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 19px;
+    }
+    textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+    .count { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+    .count.near { color: var(--accent); }
+    button {
+      min-height: 46px;
+      padding: 0 22px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .status { min-height: 1.45em; margin: 14px 4px 0; color: var(--muted); }
+    .status.done { color: var(--accent); font-weight: 600; }
+    .status.problem { color: var(--problem); }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="face" aria-hidden="true">( ˘ ³˘)♡</p>
+    <h1>a note for the wall</h1>
+    <p class="lede">it pops up on the screen on the wall and stays there until it's tapped away. a new note replaces the last one.</p>
+    <form>
+      <textarea id="text" name="text" aria-label="your note" maxlength="140" placeholder="write something nice..." enterkeyhint="send" autocomplete="off" required></textarea>
+      <div class="row">
+        <span class="count" aria-live="polite">0 / 140</span>
+        <button type="submit">put it up</button>
+      </div>
+    </form>
+    <p class="status" role="status"></p>
+  </main>
+  <script type="module">
+    import { API_URL } from "../js/config.js";
+
+    const MAX = 140;
+    const KEY_STORE = "t1ld3.wall-key";
+    const form = document.querySelector("form");
+    const text = form.elements.text;
+    const count = document.querySelector(".count");
+    const status = document.querySelector(".status");
+    const button = form.querySelector("button");
+
+    // The key comes after the # (the browser never sends that part to the
+    // site). Kept in localStorage too, in case the # gets lost.
+    const fromLink = decodeURIComponent(location.hash.slice(1)).replace(/^k=/, "");
+    if (fromLink) localStorage.setItem(KEY_STORE, fromLink);
+    const key = fromLink || localStorage.getItem(KEY_STORE) || "";
+
+    function show(message, kind = "") {
+      status.textContent = message;
+      status.className = `status ${kind}`;
+    }
+
+    function updateCount() {
+      const length = text.value.length;
+      count.textContent = `${length} / ${MAX}`;
+      count.classList.toggle("near", length > MAX - 20);
+    }
+
+    if (!key) {
+      button.disabled = true;
+      show("this link is missing its key, ask for the link again", "problem");
+    }
+
+    text.addEventListener("input", () => {
+      updateCount();
+      if (status.classList.contains("done")) show("");
+    });
+    // One line of text: Enter sends, like a message.
+    text.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const note = text.value.trim();
+      if (!note || !key) return;
+      button.disabled = true;
+      show("putting it up...");
+      try {
+        const response = await fetch(`${API_URL}/functions/v1/wall`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key, text: note }),
+        });
+        const answer = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(answer.error || "that didn't work, try again");
+        text.value = "";
+        updateCount();
+        show("it's up on the wall ♡", "done");
+      } catch (error) {
+        show(error instanceof TypeError ? "no connection, try again" : error.message, "problem");
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
