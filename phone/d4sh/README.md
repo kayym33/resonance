@@ -43,7 +43,7 @@ the bottom right, which opens big again when tapped; **clear** takes it down
 everywhere.
 
 After a while untouched it goes **calm**: just the time and three quiet
-lines. The first time it's turned on or woken between 5am and noon, a
+lines. A tap wakes it back to the page it was on. The first time it's turned on or woken between 5am and noon, a
 **morning view** comes first: weather, today's plans, what's left, the top
 headlines and the markets. One tap goes home, and it shows once a day.
 
