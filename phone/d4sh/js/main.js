@@ -12,10 +12,11 @@ import { Store, SyncEngine } from "../../js/store.js";
 import { Timers } from "../../js/timers.js";
 import { esc } from "../../js/ui.js";
 import { renderCalm } from "./calm.js";
-import { isMorning, markShown, renderMorning, shownToday } from "./morning.js";
+import { isEvening, renderEvening } from "./evening.js";
+import { isMorning, renderMorning } from "./morning.js";
 import { Stars } from "./stars.js";
 import { fetchTrains, notSetUp, setTrainsReady, trainTime } from "./trains.js";
-import { specksFor, themeColors, tickTask, WALL_NOTE, wallNote } from "./common.js";
+import { greetedToday, markGreeted, specksFor, themeColors, tickTask, WALL_NOTE, wallNote } from "./common.js";
 import { HOME, loadLayout, saveLayout } from "./layout.js";
 import { Music } from "./music.js";
 import * as calendar from "./pages/calendar.js";
@@ -96,7 +97,7 @@ const ctx = {
       if (!kind || page.watches.has(kind)) renderPage(index);
     });
     if (calm && kind !== "timers") renderCalm(ctx, $(".calm-body"));
-    if (morning && kind !== "timers") renderMorning(ctx, $(".morning"));
+    if (greeting && kind !== "timers") greeting.render(ctx, $(".morning"));
     if (!kind || kind === "setting") renderWallNote();
   },
 };
@@ -170,7 +171,7 @@ let lastActivity = Date.now();
 const stars = new Stars($(".calm-stars"));
 
 function goCalm() {
-  if (morning) return;
+  if (greeting) return;
   calm = true;
   renderCalm(ctx, $(".calm-body"));
   $(".calm").hidden = false;
@@ -181,39 +182,47 @@ function wake() {
   calm = false;
   stars.stop();
   $(".calm").hidden = true;
-  maybeMorning();
+  maybeGreet();
 }
 
-// The morning view (morning.js): once a day, the first time the screen is
-// turned on or woken between 5am and noon. A tap goes home.
-let morning = false;
+// The greetings: the morning view (morning.js, 5am to noon) and welcome
+// home (evening.js, weekdays 5pm to midnight). Each comes first once a day,
+// the first time the screen is turned on or woken in its hours, in the
+// .morning overlay. A tap goes home; so does its hours ending.
+const GREETINGS = [
+  { name: "morning", when: isMorning, render: renderMorning },
+  { name: "evening", when: isEvening, render: renderEvening },
+];
+let greeting = null;
 
-function maybeMorning() {
-  if (morning || !cloud.signedIn || !isMorning() || shownToday()) return;
-  markShown();
-  morning = true;
+function maybeGreet() {
+  if (greeting || !cloud.signedIn) return;
+  const due = GREETINGS.find((item) => item.when() && !greetedToday(item.name));
+  if (!due) return;
+  markGreeted(due.name);
+  greeting = due;
   calm = false;
   stars.stop();
   $(".calm").hidden = true;
   const el = $(".morning");
-  renderMorning(ctx, el);
+  due.render(ctx, el);
   el.hidden = false;
 }
 
-function endMorning() {
-  morning = false;
+function endGreeting() {
+  greeting = null;
   $(".morning").hidden = true;
   goHome();
 }
 
 function activity(event) {
   lastActivity = Date.now();
-  // A big note sits over calm and the morning view; its taps are its own.
-  if (!calm && !morning) return;
+  // A big note sits over calm and the greetings; its taps are its own.
+  if (!calm && !greeting) return;
   if (event.target.closest?.(".note-big")) return;
   event.preventDefault();
   event.stopPropagation();
-  if (morning) endMorning();
+  if (greeting) endGreeting();
   else wake();
   // Swallow the click (or key) this touch would otherwise make.
   swallowClick = true;
@@ -757,7 +766,7 @@ ctx.timers.listeners.push(() => {
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
-  maybeMorning();
+  maybeGreet();
   refreshTrains();
   sync.syncNow();
   ctx.music.refresh();
@@ -772,13 +781,13 @@ let lastMinute = null;
 const ASLEEP_MS = 5 * 60 * 1000;
 let lastTick = Date.now();
 setInterval(() => {
-  if (Date.now() - lastTick > ASLEEP_MS) maybeMorning();
+  if (Date.now() - lastTick > ASLEEP_MS) maybeGreet();
   lastTick = Date.now();
   pages.forEach((page, index) => page.tick?.(ctx, pageElement(index)));
   if (calm) renderCalm(ctx, $(".calm-body"));
   ctx.music.checkSleep();
-  // Left up past noon, the morning view gives way.
-  if (morning && !isMorning()) endMorning();
+  // Left up past its hours (noon, or midnight), a greeting gives way.
+  if (greeting && !greeting.when()) endGreeting();
   const minute = Math.floor(Date.now() / 60000);
   if (minute !== lastMinute) {
     lastMinute = minute;
@@ -815,7 +824,7 @@ else if (pretend && !spotify.connected) await spotify.connect();
 const startPage = new URLSearchParams(location.search).get("page");
 go(Math.max(0, pages.findIndex((page) => page.name === startPage)), false);
 renderSignIn();
-maybeMorning();
+maybeGreet();
 renderTimers();
 renderWallNote();
 renderStatus();
