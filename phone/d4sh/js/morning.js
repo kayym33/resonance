@@ -8,7 +8,6 @@ import { leftLine } from "./calm.js";
 import { marketsHtml, wallNote } from "./common.js";
 import { rainText } from "./weather.js";
 
-const SHOWN_KEY = "d4sh.morning";
 const FIRST_HOUR = 5;
 const LAST_HOUR = 12;
 // Headlines from these news sections, one each.
@@ -17,14 +16,6 @@ const EVENTS = 3;
 
 export function isMorning(now = new Date()) {
   return now.getHours() >= FIRST_HOUR && now.getHours() < LAST_HOUR;
-}
-
-export function shownToday() {
-  return localStorage.getItem(SHOWN_KEY) === today();
-}
-
-export function markShown() {
-  localStorage.setItem(SHOWN_KEY, today());
 }
 
 function weatherLines(ctx) {

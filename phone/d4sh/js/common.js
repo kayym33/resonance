@@ -2,7 +2,7 @@
 // the album art and the to-do tick.
 import { preset, speckColors } from "../../js/accent.js";
 import { minutesOf } from "../../js/events.js";
-import { esc } from "../../js/ui.js";
+import { esc, today } from "../../js/ui.js";
 import { drawArt, loadImage } from "./art.js";
 
 // The terminal theme's colours, the fallback when CSS can't be read.
@@ -35,6 +35,16 @@ export function clockHtml(now = new Date()) {
 export function formatMs(ms) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
+}
+
+// The greetings (the morning view, welcome home) show once a day each:
+// localStorage `d4sh.<name>` holds the day one was last shown.
+export function greetedToday(name) {
+  return localStorage.getItem(`d4sh.${name}`) === today();
+}
+
+export function markGreeted(name) {
+  localStorage.setItem(`d4sh.${name}`, today());
 }
 
 export function nowMinutes(now = new Date()) {

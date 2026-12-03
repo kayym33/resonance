@@ -46,6 +46,9 @@ After a while untouched it goes **calm**: just the time and three quiet
 lines. A tap wakes it back to the page it was on. The first time it's turned on or woken between 5am and noon, a
 **morning view** comes first: weather, today's plans, what's left, the top
 headlines and the markets. One tap goes home, and it shows once a day.
+On weekdays the first time from 5pm to midnight, **welcome home** comes
+first the same way: tonight's weather (down to how cold, and any rain),
+what's left to do, and what's still on tonight and tomorrow.
 
 ## Setting up a tablet
 
@@ -121,10 +124,13 @@ reload.
   still big after a reload. The big note (`.note-big`, over calm and the
   morning view) takes its own taps: they don't wake calm. Browsers keep sound off until the page is touched, so
   after a reload it stays silent until the first tap.
-- **Morning view** (`js/morning.js`): shown on load, on `visibilitychange`,
-  on waking from calm, or after a gap of more than 5 minutes between the
-  1-second ticks, since not every tablet reports the screen coming on.
-  `d4sh.morning` in localStorage remembers the day it was shown.
+- **Greetings**: the morning view (`js/morning.js`) and welcome home
+  (`js/evening.js`), listed in `GREETINGS` in `main.js` with the hours each
+  is for. One is shown on load, on `visibilitychange`, on waking from calm,
+  or after a gap of more than 5 minutes between the 1-second ticks, since
+  not every tablet reports the screen coming on. `d4sh.morning` and
+  `d4sh.evening` in localStorage remember the day each was shown. Both draw
+  into the `.morning` overlay and share its styles.
 - **Themes** are `:root[data-style="<id>"]` blocks at the end of
   `d4sh.css` (ids in `STYLES` in `js/layout.js`; terminal has no
   `data-style`). Each sets the colour variables for day and, with
