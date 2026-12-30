@@ -87,7 +87,12 @@ reload.
   spotify" link on the music page. `devices()` sorts by name, because
   Spotify lists them in no fixed order and the buttons would swap on every
   poll.
-- `js/music.js` polls every 5 seconds while visible, and holds the device
+- `js/music.js` polls while visible: every 5 seconds with something
+  playing, every 30 with nothing on or the screen calm (and soon after a
+  song ends). Told to slow down (429), it stops for 30 seconds, doubling up
+  to 8 minutes; only a second one in a row, or a failed tap, shows a
+  message. The desktop app uses the same client ID, so both count towards
+  Spotify's limit. `tests/music.mjs` tests the timing. It also holds the device
   list, the "starting on ..." and picker states, the sleep timer
   (localStorage `d4sh.sleep`) and the playlists. The sleep timer only fires
   while the tablet is on: timers stop when the screen is switched off.
@@ -95,9 +100,11 @@ reload.
   `.github/scripts/news.mjs` writes while the site deploys. The browser
   can't read the BBC feeds itself (no CORS). The markets are the last two
   closes from Yahoo's unofficial chart API (no key); if it fails, the row
-  is left out. `.github/workflows/phone.yml` deploys every morning at 7 UK
-  time: the cron fires at 06:00 and 07:00 UTC, and its `when` job skips
-  whichever isn't 7am in London. `news.json` is generated, never
+  is left out. `.github/workflows/phone.yml` deploys every morning after 7 UK
+  time: GitHub can start scheduled runs hours late, so the cron fires a few
+  times, and its `when` job (`.github/scripts/news-due.mjs`, tested by
+  `tests/news.mjs`) lets one through if the live news is from before the
+  last 7am in London. `news.json` is generated, never
   committed (it's in `.gitignore`).
 - **Sending a story** calls the `push` edge function with `{title, body,
   url}`. The function only accepts https links, and the service worker

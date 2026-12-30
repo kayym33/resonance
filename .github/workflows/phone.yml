@@ -1,7 +1,7 @@
 name: Deploy phone app
 
 # Publishes phone/ to GitHub Pages whenever it changes on main, and every
-# morning at 7 (UK time) so d4sh gets the day's news. Turn Pages on once
+# morning after 7 (UK time) so d4sh gets the day's news. Turn Pages on once
 # first: Settings -> Pages -> Source: GitHub Actions.
 on:
   push:
@@ -13,10 +13,13 @@ on:
       - "supabase/functions/_shared/reminders.js"
       - ".github/workflows/phone.yml"
       - ".github/scripts/news.mjs"
-  # GitHub's schedule is in UTC: 06:00 UTC is 7am in summer (BST), 07:00
-  # UTC is 7am in winter (GMT). The "when" job skips the other one.
+      - ".github/scripts/news-due.mjs"
+  # GitHub often starts scheduled runs hours late, or drops one, so there
+  # are a few, and the "when" job lets one through whenever the news on the
+  # site is from before the last 7am. In UTC: 06:07 is just after 7am in
+  # summer (BST), 07:07 in winter (GMT); on the hour is GitHub's busiest.
   schedule:
-    - cron: "0 6,7 * * *"
+    - cron: "7 6-9 * * *"
   workflow_dispatch:
 
 permissions:
@@ -26,7 +29,9 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # A newer push replaces an older one's deploy. A scheduled run waits: it
+  # may have nothing to do, and mustn't cancel a real deploy to find out.
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
   when:
@@ -34,12 +39,13 @@ jobs:
     outputs:
       go: ${{ steps.check.outputs.go }}
     steps:
+      - uses: actions/checkout@v4
       - id: check
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ] || [ "$(TZ=Europe/London date +%H)" = "07" ]; then
+          if [ "${{ github.event_name }}" != "schedule" ]; then
             echo "go=true" >> "$GITHUB_OUTPUT"
           else
-            echo "go=false" >> "$GITHUB_OUTPUT"
+            node .github/scripts/news-due.mjs | tee -a "$GITHUB_OUTPUT"
           fi
 
   test:
@@ -57,6 +63,8 @@ jobs:
       # The phone's recipe code must agree with the desktop's.
       - run: node phone/tests/parity.mjs
       - run: node phone/tests/reminders.mjs
+      - run: node phone/tests/news.mjs
+      - run: node phone/tests/music.mjs
 
   deploy:
     needs: test
