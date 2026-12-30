@@ -1,9 +1,16 @@
 // What's playing, shared by the overview and the music page: polls
-// Spotify every few seconds while the page is visible and sends the
-// controls. listeners get "song" (redraw) or nothing new between polls.
+// Spotify while the page is visible (every few seconds while something's
+// playing, less often when idle or calm) and sends the controls. listeners get "song" (redraw) or nothing new between polls.
 import { SpotifyError } from "./spotify.js";
 
 const SONG_INTERVAL_MS = 5 * 1000;
+// With nothing playing, or the screen calm, there's little to keep up with.
+const IDLE_INTERVAL_MS = 30 * 1000;
+// Told to slow down (429), polling stops for this long, doubling each time
+// in a row up to the longest. Spotify's Retry-After would say how long, but
+// it doesn't let web pages read it.
+const SLOW_DOWN_MS = 30 * 1000;
+const SLOW_DOWN_MAX_MS = 8 * 60 * 1000;
 const SLEEP_KEY = "d4sh.sleep";
 // Recently played playlists change slowly; reread them this often.
 const PLAYLIST_INTERVAL_MS = 10 * 60 * 1000;
@@ -16,8 +23,10 @@ const PICK_WAIT_MS = 30 * 1000;
 const ERROR_HOLD_MS = 6 * 1000;
 
 export class Music {
-  constructor(spotify) {
+  // isCalm: whether the screen is showing the calm view now.
+  constructor(spotify, isCalm = () => false) {
     this.spotify = spotify;
+    this.isCalm = isCalm;
     this.song = null;
     this.error = "";
     // When a tap last failed (see ERROR_HOLD_MS).
@@ -36,6 +45,10 @@ export class Music {
     this.playlistsAt = 0;
     this.pending = null;
     this.timer = null;
+    // How many polls or taps in a row were told to slow down, and when to
+    // poll again.
+    this.slowDowns = 0;
+    this.waitUntil = 0;
     this.listeners = [];
   }
 
@@ -51,11 +64,40 @@ export class Music {
     return Math.min(song.durationMs, song.progressMs + elapsed);
   }
 
+  slowDown() {
+    const now = Date.now();
+    // Already waiting: a tap in the meantime doesn't make it longer.
+    if (now < this.waitUntil) return;
+    this.waitUntil = now + Math.min(SLOW_DOWN_MAX_MS, SLOW_DOWN_MS * 2 ** this.slowDowns);
+    this.slowDowns += 1;
+  }
+
+  // How long until the next poll.
+  nextPoll() {
+    let wait = IDLE_INTERVAL_MS;
+    if (this.error || this.starting || this.picking || this.pending) wait = SONG_INTERVAL_MS;
+    else if (this.song?.playing) {
+      // Calm shows the song, so look again soon after this one ends.
+      const left = this.song.durationMs - this.progress() + 1000;
+      wait = this.isCalm() ? Math.min(IDLE_INTERVAL_MS, Math.max(SONG_INTERVAL_MS, left)) : SONG_INTERVAL_MS;
+    }
+    return Math.max(wait, this.waitUntil - Date.now());
+  }
+
+  schedule() {
+    clearTimeout(this.timer);
+    if (document.visibilityState === "visible") this.timer = setTimeout(() => this.refresh(), this.nextPoll());
+  }
+
   async refresh() {
     clearTimeout(this.timer);
     if (!this.spotify.connected) {
       this.song = null;
       this.changed();
+      return;
+    }
+    if (Date.now() < this.waitUntil) {
+      this.schedule();
       return;
     }
     const state = () => JSON.stringify([this.song?.id, this.song?.playing, this.song?.device, this.song?.volume, this.error, this.devices, this.starting?.name, Boolean(this.picking), this.playlists, this.pending?.uri]);
@@ -79,12 +121,16 @@ export class Music {
         this.playlists = [...recent, ...library.filter((playlist) => !lately.has(playlist.uri))].slice(0, PLAYLISTS_SHOWN);
         this.playlistsRecent = recent.length;
       }
+      this.slowDowns = 0;
     } catch (error) {
-      this.error = error instanceof SpotifyError ? error.message : "spotify unavailable";
+      const slow = error instanceof SpotifyError && error.status === 429;
+      if (slow) this.slowDown();
+      // One missed poll isn't worth a message; being held off for longer is.
+      if (!slow || this.slowDowns > 1) this.error = error instanceof SpotifyError ? error.message : "spotify unavailable";
     }
     const after = state();
     if (before !== after) this.changed();
-    if (document.visibilityState === "visible") this.timer = setTimeout(() => this.refresh(), SONG_INTERVAL_MS);
+    this.schedule();
   }
 
   // Pause in `minutes` (null turns the timer off).
@@ -160,7 +206,11 @@ export class Music {
         if (this.song) this.song = { ...this.song, volume: value };
       }
       this.error = "";
+      // Spotify answered, so there's no need to hold off any more.
+      this.slowDowns = 0;
+      this.waitUntil = 0;
     } catch (error) {
+      if (error instanceof SpotifyError && error.status === 429) this.slowDown();
       this.error = error instanceof SpotifyError ? error.message : "spotify unavailable";
       this.errorAt = Date.now();
       this.starting = null;

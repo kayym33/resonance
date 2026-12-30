@@ -58,7 +58,7 @@ const spotify = new Spotify();
 
 const ctx = {
   cloud, store, sync, data, spotify,
-  music: new Music(spotify),
+  music: new Music(spotify, () => calm),
   timers: new Timers(cloud),
   night: false,
   weather: { data: null, error: "", editing: false },
@@ -182,6 +182,8 @@ function wake() {
   calm = false;
   stars.stop();
   $(".calm").hidden = true;
+  // It's polled less often while calm, so catch up.
+  ctx.music.refresh();
   maybeGreet();
 }
 
