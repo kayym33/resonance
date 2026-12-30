@@ -28,8 +28,10 @@ and hidden tabs (**settings**); home can't be hidden.
 - **news**: this morning's BBC headlines (5 tech, 5 business, 3 Scotland,
   3 UK) with their one-line summaries, and a markets row. Tap a story to
   send it to the phone as a notification that opens the article.
-- **to-do**, **habits**, **calendar**, **cookbook** (with a cooking mode and
-  big timers), **settings** (tab order, the theme, when to go calm, the
+- **to-do**, **habits**, **calendar**, **cookbook** (with a cooking mode,
+  big timers, and a **timers** view for several at once, named or not: tap
+  a preset or dial in a time, then +1 min, pause, restart or cancel each;
+  recipe steps' timers show there too), **settings** (tab order, the theme, when to go calm, the
   weather city).
 
 **Themes** (settings, per tablet): terminal (t1ld3's own look, the default),
