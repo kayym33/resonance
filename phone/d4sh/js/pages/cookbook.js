@@ -1,16 +1,25 @@
-// The cookbook page: every recipe, one recipe, and cooking mode (one step
-// at a time, with "you'll need" and timers). Recipes come from the phone's
+// The cookbook page: every recipe, one recipe, cooking mode (one step at a
+// time, with "you'll need" and timers), and a timers view for as many
+// timers at once as you like, recipe or not. Recipes come from the phone's
 // port of recipes.py, so amounts scale the same way everywhere. In cooking
 // mode a swipe changes step instead of page.
 import { cookedLabel, factor, formatDuration, ingredientsForStep, SERVING_CHOICES, stepTimer, summary } from "../../../js/recipes.js";
-import { formatClock } from "../../../js/timers.js";
+import { formatClock, secondsLeft, timerLabel } from "../../../js/timers.js";
 import { esc, today } from "../../../js/ui.js";
 import { trail } from "../common.js";
 
 export const name = "cookbook";
 export const watches = new Set(["recipe", "timers"]);
 
-const state = { view: "list", id: null, step: 0, servings: 2 };
+// view: "list", "recipe", "cooking" or "timers"; back: the view the timers
+// were opened from; custom: seconds on the timers view's own-time dial;
+// timerName: what's typed there, kept across redraws.
+const state = { view: "list", id: null, step: 0, servings: 2, back: "list", custom: 5 * 60, timerName: "" };
+
+const PRESET_MINUTES = [1, 3, 5, 10, 15, 20, 30, 45];
+const DIAL_STEPS = [[-300, "-5m"], [-60, "-1m"], [-10, "-10s"], [10, "+10s"], [60, "+1m"], [300, "+5m"]];
+const DIAL_LIMITS = [10, 12 * 60 * 60];
+const TIMERS_LINK = `<button type="button" class="link" data-action="timers-open">timers ›</button>`;
 
 function recipes(ctx) {
   return ctx.data.recipes().sort((a, b) => Number(b.favourite) - Number(a.favourite));
@@ -24,7 +33,7 @@ function picker(selected) {
 function renderList(ctx) {
   const list = recipes(ctx);
   return `
-    ${trail(["cookbook"])}
+    ${trail(["cookbook"], TIMERS_LINK)}
     ${list.length
       ? `<ul class="recipe-grid scroll">${list.map((recipe) => `
           <li><button type="button" class="recipe-card" data-action="cook-open" data-id="${esc(recipe.id)}">
@@ -37,7 +46,7 @@ function renderList(ctx) {
 function renderRecipe(ctx, recipe) {
   const scale = factor(recipe, state.servings);
   return `
-    ${trail(["cookbook", "cook-list"], [recipe.title])}
+    ${trail(["cookbook", "cook-list"], [recipe.title], TIMERS_LINK)}
     <div class="recipe-head">
       <span class="muted">${esc([summary(recipe), cookedLabel(recipe.last_cooked, today())].filter(Boolean).join("  ·  "))}</span>
       <span class="spacer"></span>
@@ -70,7 +79,7 @@ function renderCooking(ctx, recipe) {
     ? `<button type="button" data-action="cook-timer" data-seconds="${seconds}">start ${esc(formatDuration(seconds))} timer</button>`
     : "";
   return `
-    ${trail(["cookbook", "cook-list"], [recipe.title, "cook-recipe"], ["cooking"])}
+    ${trail(["cookbook", "cook-list"], [recipe.title, "cook-recipe"], ["cooking"], TIMERS_LINK)}
     <div class="recipe-head">
       <span class="label">step ${state.step + 1} of ${recipe.steps.length}  <span class="step-dots">${dots}</span></span>
       <span class="spacer"></span>
@@ -104,22 +113,89 @@ function bigTimers(ctx, recipe) {
     const attributes = done ? `role="button" tabindex="0" data-action="timer-dismiss" data-id="${esc(timer.id)}"` : "";
     return `
       <div class="big-timer${done ? " done" : ""}" data-timer="${esc(timer.id)}" ${attributes}>
-        <span class="clock">${esc(done ? "done!" : formatClock((timer.endsAt - Date.now()) / 1000))}</span>
-        <span class="what">step ${esc(timer.stepNumber)} timer${done ? " · tap to clear" : ""}</span>
+        <span class="clock">${esc(done ? "done!" : formatClock(secondsLeft(timer)))}</span>
+        <span class="what">step ${esc(timer.stepNumber)} timer${done ? " · tap to clear" : timer.pausedLeft != null ? " · paused" : ""}</span>
       </div>`;
   }).join("");
 }
 
+// The timers view: set one on the left (a preset starts straight away),
+// everything that's running on the right, recipe steps' timers included.
+function renderTimers(ctx) {
+  return `
+    ${trail(["cookbook", "cook-list"], ["timers"], `<button type="button" class="link" data-action="timers-back">‹ back</button>`)}
+    <div class="timers-view">
+      <div class="timer-new">
+        <label class="label" for="timer-name">name (optional)</label>
+        <input id="timer-name" type="text" maxlength="24" autocomplete="off" enterkeyhint="done" placeholder="pasta" value="${esc(state.timerName)}">
+        <span class="label">tap to start</span>
+        <div class="timer-presets">${PRESET_MINUTES.map((minutes) => `
+          <button type="button" data-action="timer-start" data-seconds="${minutes * 60}">${minutes} min</button>`).join("")}</div>
+        <span class="label">or your own time</span>
+        <div class="timer-own">
+          <span class="clock">${formatClock(state.custom)}</span>
+          <button type="button" class="solid" data-action="timer-start" data-seconds="${state.custom}">start</button>
+        </div>
+        <div class="timer-dial">${DIAL_STEPS.map(([by, label]) => `
+          <button type="button" class="chip" data-action="timer-dial" data-by="${by}">${label}</button>`).join("")}</div>
+      </div>
+      <div class="timer-list scroll" data-drawn="${esc(timersDrawn(ctx))}">${timerRows(ctx)}</div>
+    </div>`;
+}
+
+function timerRows(ctx) {
+  if (!ctx.timers.list.length) return `<p class="none">no timers running ~</p>`;
+  return `<ul>${ctx.timers.list.map((timer) => {
+    const done = Boolean(timer.doneAt);
+    const paused = !done && timer.pausedLeft != null;
+    const button = (action, label, extra = "") => `<button type="button" data-action="${action}" data-id="${esc(timer.id)}"${extra}>${label}</button>`;
+    return `
+      <li class="timer-line${done ? " done" : paused ? " paused" : ""}" data-timer="${esc(timer.id)}">
+        <div class="timer-what">
+          <span class="clock">${esc(done ? "done!" : formatClock(secondsLeft(timer)))}</span>
+          <span class="name">${esc(timerLabel(timer))}${paused ? " · paused" : ""}</span>
+        </div>
+        <div class="timer-buttons">
+          ${button("timer-extend", "+1 min")}
+          ${done ? "" : button("timer-pause", paused ? "resume" : "pause")}
+          ${timer.seconds ? button("timer-restart", "restart") : ""}
+          ${button("timer-dismiss", done ? "clear" : "x", done ? "" : ` aria-label="cancel"`)}
+        </div>
+      </li>`;
+  }).join("")}</ul>`;
+}
+
+// Which timers are drawn, and as what: running, paused or done.
+function timersDrawn(ctx) {
+  return ctx.timers.list.map((timer) => `${timer.id}:${timer.doneAt ? "done" : timer.pausedLeft != null ? "paused" : "on"}`).join(",");
+}
+
 // The countdowns tick without redrawing the page under your finger.
 export function tick(ctx, el) {
-  for (const box of el.querySelectorAll(".big-timer:not(.done)")) {
+  // The page isn't redrawn while a name is being typed, so a timer that
+  // ends meanwhile is caught here.
+  const list = el.querySelector(".timer-list");
+  if (list && list.dataset.drawn !== timersDrawn(ctx)) {
+    list.dataset.drawn = timersDrawn(ctx);
+    list.innerHTML = timerRows(ctx);
+  }
+  for (const box of el.querySelectorAll(".big-timer:not(.done), .timer-line:not(.done)")) {
     const timer = ctx.timers.list.find((candidate) => candidate.id === box.dataset.timer);
-    if (timer) box.querySelector(".clock").textContent = formatClock((timer.endsAt - Date.now()) / 1000);
+    if (timer && !timer.doneAt) box.querySelector(".clock").textContent = formatClock(secondsLeft(timer));
   }
 }
 
 export function render(ctx, el) {
   const recipe = state.id ? ctx.data.recipe(state.id) : null;
+  if (state.view === "timers") {
+    const typed = el.querySelector("#timer-name");
+    if (typed) state.timerName = typed.value;
+    const scrolled = el.querySelector(".timer-list")?.scrollTop ?? 0;
+    el.innerHTML = renderTimers(ctx);
+    el.querySelector(".timer-list").scrollTop = scrolled;
+    el.classList.remove("cooking-mode");
+    return;
+  }
   if (!recipe) state.view = "list";
   if (state.view === "cooking" && !recipe.steps.length) state.view = "recipe";
   el.innerHTML = state.view === "list" ? renderList(ctx)
@@ -128,15 +204,27 @@ export function render(ctx, el) {
   el.classList.toggle("cooking-mode", state.view === "cooking");
 }
 
-// Cooking mode takes the swipes, and stops the dashboard wandering home.
+// Cooking mode takes the swipes.
 export function onSwipe(ctx, direction) {
   if (state.view !== "cooking") return false;
   step(ctx, direction);
   return true;
 }
 
-export function busy() {
+export function keepsSwipes() {
   return state.view === "cooking";
+}
+
+// Cooking, or timers left up while they run, stops the dashboard going calm.
+export function busy(ctx) {
+  return state.view === "cooking" || (state.view === "timers" && ctx.timers.list.length > 0);
+}
+
+// The timers' buttons: put the keyboard away first, because a page with
+// its input focused isn't redrawn.
+function redrawTimers(ctx) {
+  document.activeElement?.blur();
+  ctx.render("timers");
 }
 
 function step(ctx, by) {
@@ -185,6 +273,39 @@ export const actions = {
     if (!recipe) return;
     ctx.timers.start(recipe, state.step + 1, recipe.steps[state.step], Number(target.dataset.seconds));
     ctx.render("recipe");
+  },
+  "timers-open"(ctx) {
+    state.back = state.view;
+    state.view = "timers";
+    ctx.render("timers");
+  },
+  "timers-back"(ctx) {
+    document.activeElement?.blur();
+    state.view = state.back;
+    ctx.render("recipe");
+  },
+  "timer-start"(ctx, target) {
+    const input = document.querySelector("#timer-name");
+    const name = input.value;
+    input.value = "";
+    ctx.timers.startNamed(name, Number(target.dataset.seconds));
+    redrawTimers(ctx);
+  },
+  "timer-dial"(ctx, target) {
+    state.custom = Math.max(DIAL_LIMITS[0], Math.min(DIAL_LIMITS[1], state.custom + Number(target.dataset.by)));
+    redrawTimers(ctx);
+  },
+  "timer-pause"(ctx, target) {
+    ctx.timers.togglePause(target.dataset.id);
+    redrawTimers(ctx);
+  },
+  "timer-extend"(ctx, target) {
+    ctx.timers.extend(target.dataset.id, 60);
+    redrawTimers(ctx);
+  },
+  "timer-restart"(ctx, target) {
+    ctx.timers.restart(target.dataset.id);
+    redrawTimers(ctx);
   },
   "cook-finish"(ctx) {
     const recipe = ctx.data.recipe(state.id);

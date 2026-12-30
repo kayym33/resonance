@@ -161,7 +161,7 @@ function renderTabs() {
 }
 
 // Calm: after the chosen while untouched (never while a page is busy,
-// i.e. cooking), cover everything with calm.js's quiet view. The first
+// i.e. cooking or showing running timers), cover everything with calm.js's quiet view. The first
 // touch only wakes it, back to the page it was on; it doesn't also tap
 // whatever was under it.
 
@@ -252,7 +252,7 @@ function swipeMove(event) {
   if (!drag.axis && Math.hypot(dx, dy) > 10) drag.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
   if (drag.axis !== "x") return;
   drag.dx = dx;
-  if (pages[current].busy?.()) return;
+  if (pages[current].keepsSwipes?.()) return;
   // Resist past the first and last pages.
   const edge = (current === 0 && dx > 0) || (current === pages.length - 1 && dx < 0);
   moveTrack(edge ? dx / 4 : dx, false);
@@ -752,12 +752,12 @@ sync.listeners.push(() => {
 });
 ctx.music.listeners.push(() => ctx.render("music"));
 // Timers tell us every second while any exist. The strip redraws each
-// time; pages only when one starts, ends or is cleared (they tick the
-// countdowns themselves).
+// time; pages only when one starts, pauses, ends or is cleared (they tick
+// the countdowns themselves).
 let timerStates = "";
 ctx.timers.listeners.push(() => {
   renderTimers();
-  const states = ctx.timers.list.map((timer) => `${timer.id}:${Boolean(timer.doneAt)}`).join(",");
+  const states = ctx.timers.list.map((timer) => `${timer.id}:${Boolean(timer.doneAt)}:${timer.pausedLeft != null}`).join(",");
   if (states !== timerStates) {
     timerStates = states;
     ctx.render("timers");
@@ -796,7 +796,7 @@ setInterval(() => {
     applyTheme();
   }
   const wait = ctx.layout.calm * 1000;
-  const busy = pages.some((page) => page.busy?.());
+  const busy = pages.some((page) => page.busy?.(ctx));
   if (busy) lastActivity = Date.now();
   if (!calm && wait && !drag && cloud.signedIn && Date.now() - lastActivity > wait) goCalm();
 }, 1000);
